@@ -7,13 +7,34 @@ const APP_CONFIG = {
   countersKey: "biz_counters_v2",
   dbName: "ErpSuiteDB",
   storeName: "kv",
-  recycleKey: "erp_recycle_bin_v1",
-  lastBackupKey: "erp_last_backup_at",
-  saveCountKey: "erp_save_count_v1"
+  recycleKey: "erp_recycle_bin_v1"
 };
 
 let recycleBin = [];
 let deferredInstallPrompt = null;
+let erpAppInstalled = false;
+// Capture Chrome/Edge's install event immediately. It may fire before the
+// navigation shell (and its Install button) has been created.
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  const button = document.getElementById("erpInstallBtn");
+  if (button) {
+    button.disabled = false;
+    button.title = "Install ERP Suite";
+    button.textContent = "📲 Install App";
+  }
+});
+window.addEventListener("appinstalled", () => {
+  erpAppInstalled = true;
+  deferredInstallPrompt = null;
+  const button = document.getElementById("erpInstallBtn");
+  if (button) {
+    button.textContent = "✓ App Installed";
+    button.disabled = true;
+    button.title = "ERP Suite is installed";
+  }
+});
 
 // Active page module is set via window.ACTIVE_MODULE (e.g., "quotation", "invoice", etc.)
 const currentModule = window.ACTIVE_MODULE || "quotation";
@@ -2158,11 +2179,9 @@ function saveData() {
       syncCompanyStateFromDom();
     }
     writeStorageState();
-    const sc = (Number(localStorage.getItem(APP_CONFIG.saveCountKey)) || 0) + 1;
-    localStorage.setItem(APP_CONFIG.saveCountKey, String(sc));
-    if ($("saveStatus")) $("saveStatus").textContent = "✓ Saved to IndexedDB & Local Backup";
+    if ($("saveStatus")) $("saveStatus").textContent = "✓ Saved to IndexedDB & Browser Storage";
   } catch(e) {
-    if ($("saveStatus")) $("saveStatus").textContent = "Storage limit reached. Download backup.";
+    if ($("saveStatus")) $("saveStatus").textContent = "Storage limit reached. Please remove unused records or files.";
   }
 }
 
@@ -2209,94 +2228,6 @@ function loadData() {
     applyParsedState(JSON.parse(raw));
   } catch(e) {
     console.warn("Could not load previous session data.");
-  }
-}
-
-function exportCompleteBackup() {
-  try {
-    if ($("companyName")) {
-      syncStateFromInputs();
-      syncCompanyStateFromDom();
-    }
-    let counters = {};
-    try {
-      counters = JSON.parse(localStorage.getItem(APP_CONFIG.countersKey) || "{}");
-    } catch(e) { counters = {}; }
-    const backup = {
-      app: APP_CONFIG.name,
-      version: APP_CONFIG.version,
-      date: new Date().toISOString(),
-      company: companyState,
-      customers,
-      suppliers,
-      moduleData,
-      managementData,
-      recycleBin,
-      counters
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `erp-suite-backup-${getTodayIso()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    localStorage.setItem(APP_CONFIG.lastBackupKey, String(Date.now()));
-    idbSet(APP_CONFIG.lastBackupKey, Date.now());
-    const toast = $("erpBackupToast");
-    if (toast) toast.remove();
-    if (typeof updateShellBadges === "function") updateShellBadges();
-  } catch(e) {
-    alert("Backup creation failed.");
-  }
-}
-
-function restoreBackupFile(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      if (!parsed || typeof parsed !== "object" || (!parsed.moduleData && !parsed.company && !parsed.managementData && !parsed.customers)) {
-        throw new Error("Invalid ERP Suite backup structure.");
-      }
-      const modCount = parsed.moduleData ? Object.keys(parsed.moduleData).length : 0;
-      const invCount = parsed.managementData && Array.isArray(parsed.managementData.inventory) ? parsed.managementData.inventory.length : 0;
-      const accCount = parsed.managementData && Array.isArray(parsed.managementData.accounts) ? parsed.managementData.accounts.length : 0;
-      const custCount = Array.isArray(parsed.customers) ? parsed.customers.length : 0;
-      const bDate = parsed.date ? String(parsed.date).slice(0, 10) : "Unknown date";
-      const ok = confirm(
-        `Restore Backup Confirmation:\n` +
-        `• Backup Date: ${bDate}\n` +
-        `• Document Modules: ${modCount}\n` +
-        `• Customers: ${custCount} | Inventory Items: ${invCount} | Accounts: ${accCount}\n\n` +
-        `Current unsaved data will be replaced. Continue?`
-      );
-      if (!ok) return;
-
-      applyParsedState(parsed);
-      if (parsed.counters && typeof parsed.counters === "object") {
-        localStorage.setItem(APP_CONFIG.countersKey, JSON.stringify(parsed.counters));
-      }
-      writeStorageState();
-      localStorage.setItem(APP_CONFIG.lastBackupKey, String(Date.now()));
-      alert("Backup successfully validated & restored! Reloading...");
-      location.reload();
-    } catch(err) {
-      alert("Invalid backup file! Please select a valid ERP Suite .json backup.");
-    }
-  };
-  reader.readAsText(file);
-}
-
-function bindBackupControls(btnExportId, btnRestoreId, inputFileId) {
-  if ($(btnExportId)) $(btnExportId).addEventListener("click", exportCompleteBackup);
-  if ($(btnRestoreId) && $(inputFileId)) {
-    $(btnRestoreId).addEventListener("click", () => $(inputFileId).click());
-    $(inputFileId).addEventListener("change", e => {
-      restoreBackupFile(e.target.files[0]);
-      e.target.value = "";
-    });
   }
 }
 
@@ -2494,8 +2425,7 @@ async function factoryResetErpData() {
     db.close();
   }
 
-  [APP_CONFIG.storageKey, APP_CONFIG.countersKey, APP_CONFIG.recycleKey,
-   APP_CONFIG.lastBackupKey, APP_CONFIG.saveCountKey].forEach(key => localStorage.removeItem(key));
+  [APP_CONFIG.storageKey, APP_CONFIG.countersKey, APP_CONFIG.recycleKey].forEach(key => localStorage.removeItem(key));
 
   // Clear in-memory state as well, so a blocked/failed reload cannot leave stale data visible.
   companyState = {
@@ -2731,9 +2661,6 @@ function bindEditorEvents() {
     el.addEventListener("input", () => { updatePreview(); saveData(); });
     el.addEventListener("change", () => { updatePreview(); saveData(); });
   });
-
-  bindBackupControls("backupBtn", "restoreBtn", "restoreFile");
-
 
 }
 
@@ -3364,7 +3291,6 @@ function initInventoryPage() {
     }
   });
 
-  bindBackupControls("mgmtBackupBtn", "mgmtRestoreBtn", "mgmtRestoreFile");
   renderInventory();
 }
 
@@ -3518,7 +3444,6 @@ function initAccountsPage() {
     renderAccounts();
   });
 
-  bindBackupControls("mgmtBackupBtn", "mgmtRestoreBtn", "mgmtRestoreFile");
   populateAccParties();
   renderAccounts();
 }
@@ -3701,7 +3626,6 @@ function initCrmPage() {
     }
   });
 
-  bindBackupControls("mgmtBackupBtn", "mgmtRestoreBtn", "mgmtRestoreFile");
   clearLeadForm();
   renderCrm();
 }
@@ -3751,26 +3675,8 @@ function emptyRecycleBin() {
   if (typeof updateShellBadges === "function") updateShellBadges();
 }
 
-function getBackupStatusInfo() {
-  const last = Number(localStorage.getItem(APP_CONFIG.lastBackupKey) || 0);
-  const saves = Number(localStorage.getItem(APP_CONFIG.saveCountKey) || 0);
-  const daysAgo = last ? Math.floor((Date.now() - last) / (1000 * 60 * 60 * 24)) : null;
-  const due = (last && daysAgo >= 7) || (!last && saves >= 5);
-  return { last, daysAgo, saves, due };
-}
-
 function getSystemAlerts() {
   const alerts = [];
-  const bInfo = getBackupStatusInfo();
-  if (bInfo.due) {
-    alerts.push({
-      level: "warning",
-      title: "Automatic Backup Reminder",
-      detail: bInfo.last ? `Last JSON backup was ${bInfo.daysAgo} days ago.` : "You have made changes without a recent JSON backup.",
-      actionText: "Download Backup Now",
-      actionFn: "exportCompleteBackup()"
-    });
-  }
   const lowItems = (managementData.inventory || []).filter(i => Number(i.qty || 0) <= Number(i.reorderLevel || 0));
   lowItems.forEach(item => {
     alerts.push({
@@ -3950,7 +3856,7 @@ function injectEnterpriseShell() {
     alertBtn.type = "button";
     alertBtn.className = "erp-shell-btn";
     alertBtn.innerHTML = `🔔 <span class="erp-badge-count hidden" id="erpAlertCount">0</span>`;
-    alertBtn.title = "Notifications & Backup Alerts";
+    alertBtn.title = "System Notifications";
     alertBtn.onclick = () => {
       renderAlertsModal();
       $("erpAlertsModal").classList.add("open");
@@ -3970,16 +3876,45 @@ function injectEnterpriseShell() {
     installBtn.type = "button";
     installBtn.id = "erpInstallBtn";
     installBtn.className = "erp-shell-btn erp-install-btn";
-    installBtn.innerHTML = "📲 Install App";
+    installBtn.innerHTML = erpAppInstalled ? "✓ App Installed" : "📲 Install App";
+    installBtn.disabled = erpAppInstalled;
     installBtn.onclick = async () => {
-      if (!deferredInstallPrompt) {
-        alert("App install ke liye Chrome/Edge ka menu (⋮) kholen aur 'Install app' ya 'Install this site as an app' select karein. Agar option na aaye to website HTTPS par kholen aur browser update/reload karein.");
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+        erpAppInstalled = true;
+        installBtn.textContent = "✓ App Installed";
+        installBtn.disabled = true;
         return;
       }
-      deferredInstallPrompt.prompt();
-      const choice = await deferredInstallPrompt.userChoice;
+      if (!window.isSecureContext || !(location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        alert("Install App chalane ke liye ERP Suite ko HTTPS website par kholen. ZIP file ko extract karke index.html par double-click karne se browser app install nahi kar sakta. GitHub Pages ya kisi HTTPS hosting par publish karein.");
+        return;
+      }
+      if (!deferredInstallPrompt) {
+        const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const isChromium = /Chrome|Edg|Brave/i.test(navigator.userAgent);
+        const steps = isAppleMobile
+          ? "Safari mein Share button dabayein, phir 'Add to Home Screen' chunein."
+          : isChromium
+            ? "Chrome/Edge ke address bar ke paas Install icon dekhein, ya menu (⋮) > 'Install ERP Suite' / 'Install app' chunein. Agar option nahi hai to page reload karein aur Service Worker/manifest errors check karein."
+            : "Chrome ya Edge ke latest version mein HTTPS website kholen, phir browser menu mein 'Install app' chunein.";
+        alert("Browser ne abhi native install prompt available nahi kiya.\n\n" + steps);
+        return;
+      }
+      const promptEvent = deferredInstallPrompt;
       deferredInstallPrompt = null;
-      if (choice && choice.outcome === "accepted") installBtn.classList.add("hidden");
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          installBtn.textContent = "✓ App Installed";
+          installBtn.disabled = true;
+        } else {
+          installBtn.textContent = "📲 Install App";
+        }
+      } catch (error) {
+        console.error("ERP install prompt failed:", error);
+        alert("Install prompt open nahi ho saka. Browser menu (⋮) > Install app try karein. Agar option nahi hai to HTTPS, manifest aur Service Worker status check karein.");
+      }
     };
 
     rightBar.prepend(installBtn);
@@ -4069,7 +4004,7 @@ function injectEnterpriseShell() {
     <div class="erp-modal-overlay" id="erpAlertsModal">
       <div class="erp-modal-box">
         <div class="erp-modal-header">
-          <h3>🔔 System Alerts &amp; Backup Reminders</h3>
+          <h3>🔔 System Alerts</h3>
           <button type="button" class="erp-modal-close" onclick="document.getElementById('erpAlertsModal').classList.remove('open')">✕</button>
         </div>
         <div class="erp-modal-body" id="erpAlertsBody"></div>
@@ -4120,35 +4055,11 @@ function injectEnterpriseShell() {
 
   updateShellBadges();
 
-  const bInfo = getBackupStatusInfo();
-  if (bInfo.due && !sessionStorage.getItem("erp_backup_toast_dismissed")) {
-    const toast = document.createElement("div");
-    toast.id = "erpBackupToast";
-    toast.className = "erp-toast-reminder";
-    toast.innerHTML = `
-      <div style="font-weight:800;margin-bottom:4px;">💾 Backup Reminder</div>
-      <div style="color:#cbd5e1;margin-bottom:8px;">${bInfo.last ? `Last backup was ${bInfo.daysAgo} days ago.` : "Save a JSON backup to protect your offline data."}</div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" onclick="exportCompleteBackup()" style="padding:5px 10px;font-size:11px;margin:0;width:auto;">Download Backup</button>
-        <button type="button" onclick="sessionStorage.setItem('erp_backup_toast_dismissed','1');this.closest('.erp-toast-reminder').remove();" class="btn-secondary" style="padding:5px 10px;font-size:11px;margin:0;width:auto;">Later</button>
-      </div>
-    `;
-    document.body.appendChild(toast);
-  }
 }
 
 function registerPwaShell() {
-  window.addEventListener("beforeinstallprompt", e => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    if ($("erpInstallBtn")) $("erpInstallBtn").classList.remove("hidden");
-  });
-  window.addEventListener("appinstalled", () => {
-    deferredInstallPrompt = null;
-    if ($("erpInstallBtn")) $("erpInstallBtn").classList.add("hidden");
-  });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").catch(error => console.warn("PWA service worker registration failed:", error));
   }
 }
 
@@ -4243,6 +4154,227 @@ async function hydrateFromIndexedDb() {
   }
 }
 
+
+// =====================================
+// ERP-NATIVE PDF EXPORT + WORD-LIKE RE-EDIT
+// Only PDFs generated by this ERP carry the private ERP document marker.
+// Upload restores the original editable form fields in their source module.
+// =====================================
+const ERP_PDF_SCHEMA = "ERP_SUITE_EDITABLE_DOCUMENT_V1";
+const ERP_MODULE_PAGES = {
+  dashboard: "index.html", quotation: "quotation.html", invoice: "invoice.html",
+  fbr: "fbr-invoice.html", purchaseOrder: "purchase-order.html",
+  deliveryChallan: "delivery-challan.html", proformaInvoice: "proforma-invoice.html",
+  salary: "salary-slip.html", expense: "expense-voucher.html", receipt: "cash-receipt.html",
+  cheque: "cheque-print.html", attendance: "attendance-sheet.html", accounts: "accounts.html",
+  crm: "crm.html", inventory: "inventory.html", production: "production.html"
+};
+let erpPdfLibPromise = null;
+let erpHtml2PdfPromise = null;
+let erpPdfImportObjectUrl = null;
+function loadErpPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (!erpPdfLibPromise) erpPdfLibPromise = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+    s.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error("PDF library load nahi hui."));
+    s.onerror = () => reject(new Error("PDF library load nahi ho saki. Internet connection check karein."));
+    document.head.appendChild(s);
+  });
+  return erpPdfLibPromise;
+}
+function loadErpHtml2Pdf() {
+  if (window.html2pdf) return Promise.resolve(window.html2pdf);
+  if (!erpHtml2PdfPromise) erpHtml2PdfPromise = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+    s.onload = () => window.html2pdf ? resolve(window.html2pdf) : reject(new Error("PDF export library load nahi hui."));
+    s.onerror = () => reject(new Error("PDF export library load nahi ho saki. Internet connection check karein."));
+    document.head.appendChild(s);
+  });
+  return erpHtml2PdfPromise;
+}
+function getErpEditableSnapshot() {
+  // Capture module state first so repeating line-items (which use data-i/data-key)
+  // are included even though those generated controls do not have unique IDs.
+  if (typeof syncStateFromInputs === "function" && document.getElementById("companyName")) syncStateFromInputs();
+  const clone = value => value == null ? null : JSON.parse(JSON.stringify(value));
+  const fields = Array.from(document.querySelectorAll("input[id],select[id],textarea[id]"))
+    .filter(el => !["file", "password", "button", "submit", "reset"].includes((el.type || "").toLowerCase()))
+    .map(el => ({ id: el.id, tag: el.tagName.toLowerCase(), type: el.type || "", value: el.value,
+      checked: el.type === "checkbox" || el.type === "radio" ? !!el.checked : undefined }))
+    .filter(x => x.id);
+  return { schema: ERP_PDF_SCHEMA, module: currentModule, createdAt: new Date().toISOString(), fields,
+    moduleRecord: typeof moduleData !== "undefined" ? clone(moduleData[currentModule]) : null,
+    company: typeof companyState !== "undefined" ? clone(companyState) : null };
+}
+function encodeErpPdfSnapshot(snapshot) {
+  const bytes = new TextEncoder().encode(JSON.stringify(snapshot));
+  let binary = ""; bytes.forEach(b => binary += String.fromCharCode(b));
+  return "ERPEDIT1:" + btoa(binary);
+}
+function decodeErpPdfSnapshot(subject) {
+  if (typeof subject !== "string" || !subject.startsWith("ERPEDIT1:")) return null;
+  try {
+    const binary = atob(subject.slice(9));
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (data.schema !== ERP_PDF_SCHEMA || !ERP_MODULE_PAGES[data.module] || !Array.isArray(data.fields)) return null;
+    if (data.fields.length > 2500 || data.fields.some(f => !f || typeof f.id !== "string" || typeof f.value !== "string")) return null;
+    return data;
+  } catch (_) { return null; }
+}
+function downloadErpPdf(bytes, filename) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  const a = document.createElement("a"); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+async function generateErpNativePdf() {
+  const target = document.getElementById("paper") || document.querySelector("main") || document.querySelector(".container");
+  if (!target) { alert("Is page ka printable document nahi mila."); return; }
+  const printButtons = Array.from(document.querySelectorAll(".print-btn"));
+  printButtons.forEach(b => { b.disabled = true; b.dataset.oldText = b.innerText; b.innerText = "PDF tayyar ho rahi hai…"; });
+  try {
+    const html2pdf = await loadErpHtml2Pdf();
+    const PDFLib = await loadErpPdfLib();
+    if (typeof writeStorageState === "function") writeStorageState();
+    const snapshot = getErpEditableSnapshot();
+    const filenameBase = (document.title || currentModule).replace(/[\\/:*?"<>|]+/g, "-").trim() || currentModule;
+    const worker = html2pdf().set({
+      margin: [8, 8, 8, 8], filename: filenameBase + ".pdf",
+      image: { type: "jpeg", quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"] }
+    }).from(target).toPdf();
+    const jsPdf = await worker.get("pdf");
+    const raw = jsPdf.output("arraybuffer");
+    const pdfDoc = await PDFLib.PDFDocument.load(raw);
+    pdfDoc.setTitle(filenameBase);
+    pdfDoc.setSubject(encodeErpPdfSnapshot(snapshot));
+    pdfDoc.setKeywords([ERP_PDF_SCHEMA, "ERP Suite Editable PDF", "module:" + currentModule]);
+    pdfDoc.setProducer("Enterprise Business Document ERP Suite");
+    const output = await pdfDoc.save();
+    downloadErpPdf(output, filenameBase + ".pdf");
+  } catch (err) {
+    console.error(err); alert("PDF generate nahi hui: " + (err && err.message ? err.message : err));
+  } finally {
+    printButtons.forEach(b => { b.disabled = false; b.innerText = b.dataset.oldText || "Print / Save PDF"; delete b.dataset.oldText; });
+  }
+}
+function applyErpPdfSnapshot(snapshot) {
+  snapshot.fields.forEach(field => {
+    const el = document.getElementById(field.id); if (!el) return;
+    if (field.type === "checkbox" || field.type === "radio") el.checked = !!field.checked;
+    else el.value = field.value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  if (snapshot.moduleRecord && typeof moduleData !== "undefined") moduleData[currentModule] = snapshot.moduleRecord;
+  if (snapshot.company && typeof companyState !== "undefined") {
+    companyState = snapshot.company;
+    if (typeof logoData !== "undefined") logoData = companyState.logoData || "";
+    if (typeof watermarkData !== "undefined") watermarkData = companyState.watermarkData || "";
+    if (typeof stampData !== "undefined") stampData = companyState.stampData || "";
+    if (typeof signatureData !== "undefined") signatureData = companyState.signatureData || "";
+  }
+  if (typeof syncModuleInputsToState === "function" && document.getElementById("companyName")) syncModuleInputsToState();
+  if (typeof renderItems === "function" && document.getElementById("companyName")) renderItems();
+  if (typeof updatePreview === "function" && document.getElementById("companyName")) updatePreview();
+  if (typeof renderInventory === "function" && currentModule === "inventory") renderInventory();
+  if (typeof renderAccounts === "function" && currentModule === "accounts") renderAccounts();
+  if (typeof renderCrm === "function" && currentModule === "crm") renderCrm();
+  if (typeof writeStorageState === "function") writeStorageState();
+}
+function installPdfCorrectionTool() {
+  // PDF correction is available only inside document modules, never on the dashboard.
+  // Factory Reset clears ERP records, but must not affect the marker embedded in an exported PDF.
+  if (currentModule === "dashboard" || !$("companyName")) return;
+  if ($("erpPdfCorrector")) return;
+  const launcher = document.createElement("button");
+  launcher.id = "erpPdfCorrectorLauncher"; launcher.type = "button";
+  launcher.textContent = "📄 Edit ERP PDF";
+  launcher.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:9998;background:#174a83;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;box-shadow:0 5px 18px #0003;cursor:pointer";
+  launcher.addEventListener("click", () => { $("erpPdfCorrector").style.display = "block"; });
+  document.body.appendChild(launcher);
+  const modal = document.createElement("div"); modal.id = "erpPdfCorrector";
+  modal.style.cssText = "display:none;position:fixed;inset:0;z-index:9999;background:#0f172acc;padding:18px;overflow:auto";
+  modal.innerHTML = `<div style="max-width:760px;margin:5vh auto;background:#fff;border-radius:14px;padding:20px;color:#172033;box-shadow:0 15px 50px #0005">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">ERP PDF Editor</h2><button type="button" id="pdfCorrectClose" class="btn-secondary">Close ✕</button></div>
+    <p style="font-size:14px;line-height:1.6;color:#475569">Sirf woh PDF upload karein jo isi ERP Suite ke <b>Print / Save PDF</b> button se banayi gayi ho. Upload par asal editable fields isi module mein wapas khul jayengi. Aap fields ko Word ki tarah edit karke nayi PDF bana sakte hain. Bahar ki PDF accept nahi hogi.</p>
+    <label style="display:block;font-weight:700;margin:14px 0 6px">ERP se banayi hui PDF select karein</label>
+    <input id="pdfCorrectFile" type="file" accept="application/pdf,.pdf" style="width:100%">
+    <div id="pdfCorrectStatus" role="status" style="font-size:13px;line-height:1.5;color:#475569;margin:12px 0">Abhi koi file select nahi ki gayi.</div>
+    <button type="button" id="pdfCorrectImport" disabled style="background:#174a83;color:white;border:0;border-radius:8px;padding:10px 16px;font-weight:700">Open Editable ERP Form</button>
+  </div>`;
+  document.body.appendChild(modal);
+  $("pdfCorrectClose").addEventListener("click", () => { modal.style.display = "none"; });
+  $("pdfCorrectFile").addEventListener("change", handlePdfCorrectionUpload);
+  $("pdfCorrectImport").addEventListener("click", importErpGeneratedPdf);
+}
+async function handlePdfCorrectionUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  const status = $("pdfCorrectStatus"), button = $("pdfCorrectImport");
+  window.erpPendingPdfSnapshot = null; button.disabled = true;
+  if (!file) return;
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) { status.textContent = "Sirf PDF file upload karein."; event.target.value = ""; return; }
+  try {
+    const PDFLib = await loadErpPdfLib();
+    const doc = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+    const keywords = doc.getKeywords() || [];
+    const subject = doc.getSubject();
+    const snapshot = decodeErpPdfSnapshot(subject);
+    if (!keywords.includes(ERP_PDF_SCHEMA) || !snapshot) throw new Error("Yeh PDF is ERP Suite se generate nahi hui. Sirf ERP ke Print / Save PDF button se banayi hui original PDF upload karein.");
+    window.erpPendingPdfSnapshot = snapshot;
+    status.textContent = `Verified ERP PDF ✓  Module: ${snapshot.module}  |  ${snapshot.fields.length} editable fields mil gaye. Open button dabayein.`;
+    button.disabled = false;
+  } catch (err) {
+    status.textContent = err && err.message ? err.message : "PDF verify nahi ho saki.";
+    window.erpPendingPdfSnapshot = null;
+  }
+}
+function importErpGeneratedPdf() {
+  const snapshot = window.erpPendingPdfSnapshot;
+  if (!snapshot || !ERP_MODULE_PAGES[snapshot.module]) return;
+  // Automatically open the correct document module. The editable snapshot travels
+  // with this tab only; the PDF itself remains the permanent backup after resets.
+  if (snapshot.module !== currentModule) {
+    try {
+      sessionStorage.setItem("erpSuitePendingEditablePdf", JSON.stringify(snapshot));
+      $("pdfCorrectStatus").textContent = `PDF ${snapshot.module} module ki hai. Uska editor khola ja raha hai…`;
+      location.href = ERP_MODULE_PAGES[snapshot.module] + "?editPdf=1";
+    } catch (error) {
+      $("pdfCorrectStatus").textContent = "Is tab mein PDF transfer nahi ho saki. Browser session storage allow karein aur dobara try karein.";
+    }
+    return;
+  }
+  applyErpPdfSnapshot(snapshot);
+  window.erpPendingPdfSnapshot = null;
+  $("pdfCorrectStatus").textContent = "Editable form restore ho gaya. Ab fields edit karein aur Print / Save PDF se nayi PDF download karein.";
+  $("erpPdfCorrector").style.display = "none";
+}
+function restorePendingErpPdf() {
+  try {
+    const raw = sessionStorage.getItem("erpSuitePendingEditablePdf");
+    if (!raw) return;
+    sessionStorage.removeItem("erpSuitePendingEditablePdf");
+    const snapshot = JSON.parse(raw);
+    if (!snapshot || snapshot.schema !== ERP_PDF_SCHEMA || snapshot.module !== currentModule || !Array.isArray(snapshot.fields)) return;
+    applyErpPdfSnapshot(snapshot);
+    const status = $("pdfCorrectStatus");
+    if (status) status.textContent = "PDF se editable document restore ho gaya. Ab edit karke Save PDF karein.";
+    const modal = $("erpPdfCorrector");
+    if (modal) modal.style.display = "none";
+  } catch (error) {
+    console.warn("Could not restore editable PDF:", error);
+  }
+}
+// Replace browser print dialog with ERP-tagged PDF generation so future PDFs are verifiable.
+document.addEventListener("click", event => {
+  const button = event.target.closest && event.target.closest(".print-btn");
+  if (!button) return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  generateErpNativePdf();
+}, true);
+
 function initPage() {
   bindResetControls();
   loadData();
@@ -4258,7 +4390,7 @@ function initPage() {
     updatePreview();
     bindEditorEvents();
   } else {
-    bindBackupControls("dashBackupBtn", "dashRestoreBtn", "dashRestoreFile");
+
     renderExecutiveDashboard();
     initInventoryPage();
     initAccountsPage();
@@ -4266,6 +4398,8 @@ function initPage() {
   }
   window.addEventListener("beforeprint", () => { if ($("companyName")) recordDocumentHistory(); });
   injectEnterpriseShell();
+  installPdfCorrectionTool();
+  restorePendingErpPdf();
   registerPwaShell();
   hydrateFromIndexedDb();
 }
