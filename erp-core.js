@@ -4820,4 +4820,8 @@ function initPage() {
   hydrateFromIndexedDb();
 }
 
-document.addEventListener("DOMContentLoaded", initPage);
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initPage);
+} else {
+  initPage();
+}

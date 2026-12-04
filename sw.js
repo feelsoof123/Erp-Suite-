@@ -1,152 +1,55 @@
-/**
- * Copyright 2018 Google Inc. All Rights Reserved.
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *     http://www.apache.org/licenses/LICENSE-2.0
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+const CACHE_NAME = "erp-suite-legacy-v2";
+const CORE_ASSETS = [
+  "./",
+  "./index.html",
+  "./erp-style.css",
+  "./erp-core.js",
+  "./manifest.json",
+  "./quotation.html",
+  "./invoice.html",
+  "./proforma-invoice.html",
+  "./purchase-order.html",
+  "./delivery-challan.html",
+  "./fbr-invoice.html",
+  "./production.html",
+  "./inventory.html",
+  "./crm.html",
+  "./accounts.html",
+  "./salary-slip.html",
+  "./expense-voucher.html",
+  "./cash-receipt.html",
+  "./cheque-print.html",
+  "./attendance-sheet.html"
+];
 
-// If the loader is already loaded, just stop.
-if (!self.define) {
-  let registry = {};
+self.addEventListener("install", event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+  );
+});
 
-  // Used for `eval` and `importScripts` where we can't get script URL by other means.
-  // In both cases, it's safe to use a global var because those functions are synchronous.
-  let nextDefineUri;
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
 
-  const singleRequire = (uri, parentUri) => {
-    uri = new URL(uri + ".js", parentUri).href;
-    return registry[uri] || (
-      
-        new Promise(resolve => {
-          if ("document" in self) {
-            const script = document.createElement("script");
-            script.src = uri;
-            script.onload = resolve;
-            document.head.appendChild(script);
-          } else {
-            nextDefineUri = uri;
-            importScripts(uri);
-            resolve();
-          }
-        })
-      
-      .then(() => {
-        let promise = registry[uri];
-        if (!promise) {
-          throw new Error(`Module ${uri} didn’t register its module`);
+self.addEventListener("fetch", event => {
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(event.request)
+      .then(response => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
         }
-        return promise;
+        return response;
       })
-    );
-  };
-
-  self.define = (depsNames, factory) => {
-    const uri = nextDefineUri || ("document" in self ? document.currentScript.src : "") || location.href;
-    if (registry[uri]) {
-      // Module is already loading or loaded.
-      return;
-    }
-    let exports = {};
-    const require = depUri => singleRequire(depUri, uri);
-    const specialDeps = {
-      module: { uri },
-      exports,
-      require
-    };
-    registry[uri] = Promise.all(depsNames.map(
-      depName => specialDeps[depName] || require(depName)
-    )).then(deps => {
-      factory(...deps);
-      return exports;
-    });
-  };
-}
-define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
-
-  self.skipWaiting();
-  workbox.clientsClaim();
-  /**
-   * The precacheAndRoute() method efficiently caches and responds to
-   * requests for URLs in the manifest.
-   * See https://goo.gl/S9QRab
-   */
-  workbox.precacheAndRoute([{
-    "url": "purify.es-BQJV6A36.js",
-    "revision": null
-  }, {
-    "url": "og-image.png",
-    "revision": null
-  }, {
-    "url": "index.html",
-    "revision": null
-  }, {
-    "url": "index.es-DlQNAtbz.js",
-    "revision": null
-  }, {
-    "url": "index-DArvHuCJ.js",
-    "revision": null
-  }, {
-    "url": "index-BCBSAcn9.css",
-    "revision": null
-  }, {
-    "url": "icon-512.png",
-    "revision": null
-  }, {
-    "url": "icon-192.png",
-    "revision": null
-  }, {
-    "url": "html2canvas-UzSOFB7I.js",
-    "revision": null
-  }, {
-    "url": "favicon.png",
-    "revision": null
-  }, {
-    "url": "apple-touch-icon.png",
-    "revision": null
-  }, {
-    "url": "apple-touch-icon.png",
-    "revision": "072cab9a8e22ff4ab0ed329023ca0de1"
-  }, {
-    "url": "favicon.png",
-    "revision": "072cab9a8e22ff4ab0ed329023ca0de1"
-  }, {
-    "url": "icon-192.png",
-    "revision": "072cab9a8e22ff4ab0ed329023ca0de1"
-  }, {
-    "url": "icon-512.png",
-    "revision": "746055c63de34547e4140d32c0505cc9"
-  }, {
-    "url": "og-image.png",
-    "revision": "c961cfa5130376431ece1701a320d5af"
-  }, {
-    "url": "manifest.webmanifest",
-    "revision": "ce78e4ac417eaeb1f6cf5acb1abdce89"
-  }], {});
-  workbox.cleanupOutdatedCaches();
-  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html")));
-  workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
-    "cacheName": "google-fonts-cache",
-    plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 10,
-      maxAgeSeconds: 31536000
-    }), new workbox.CacheableResponsePlugin({
-      statuses: [0, 200]
-    })]
-  }), 'GET');
-  workbox.registerRoute(/^https:\/\/fonts\.gstatic\.com\/.*/i, new workbox.CacheFirst({
-    "cacheName": "gstatic-fonts-cache",
-    plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 10,
-      maxAgeSeconds: 31536000
-    }), new workbox.CacheableResponsePlugin({
-      statuses: [0, 200]
-    })]
-  }), 'GET');
-
-}));
+      .catch(() => caches.match(event.request))
+  );
+});
