@@ -3,21 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary Slip | Enterprise Business Document ERP Suite</title>
-<meta name="description" content="Generate professional employee salary slips with allowances, deductions, and net pay calculation.">
+<title>Cash Receipt / Raseed | Enterprise Business Document ERP Suite</title>
+<meta name="description" content="Generate official Cash Receipts &amp; Payment Raseed with amount in words, payment mode, balance tracking &amp; A4 print-ready layout.">
 <meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
 <meta name="theme-color" content="#0f172a">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Enterprise Business Document ERP Suite">
-<meta property="og:title" content="Salary Slip | Enterprise Business Document ERP Suite">
-<meta property="og:description" content="Generate professional employee salary slips with allowances, deductions, and net pay calculation.">
-<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/salary-slip.html">
+<meta property="og:title" content="Cash Receipt / Raseed | Enterprise Business Document ERP Suite">
+<meta property="og:description" content="Generate official Cash Receipts &amp; Payment Raseed with amount in words, payment mode, balance tracking &amp; A4 print-ready layout.">
+<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/cash-receipt.html">
 <meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Salary Slip | Enterprise Business Document ERP Suite">
-<meta name="twitter:description" content="Generate professional employee salary slips with allowances, deductions, and net pay calculation.">
+<meta name="twitter:title" content="Cash Receipt / Raseed | Enterprise Business Document ERP Suite">
+<meta name="twitter:description" content="Generate official Cash Receipts &amp; Payment Raseed with amount in words, payment mode &amp; A4 print-ready layout.">
 <meta name="twitter:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
 <link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=2">
@@ -44,7 +44,7 @@
 
 <div class="mobile-view-tabs" id="mobileViewTabs">
   <button type="button" class="mobile-tab-btn active" id="btnViewEditor" onclick="setMobileView('editor')">✏️ Edit Details</button>
-  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Salary Slip Preview</button>
+  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Receipt Preview</button>
 </div>
 
 <div class="layout view-editor" id="mainLayout">
@@ -55,8 +55,8 @@
         <span>Company Master Profile</span>
         <span style="font-size:10px;color:var(--success);font-weight:600;">Shared across all pages</span>
       </h3>
-      <label>Company Name</label>
-      <input id="companyName" placeholder="Your Business / Company Name">
+      <label>Company / Shop Name</label>
+      <input id="companyName" placeholder="Your Business / Shop Name">
       <label>Company Address (Shows in Footer)</label>
       <textarea id="companyAddress" placeholder="Street, Plaza, City, Pakistan"></textarea>
       <label>Phone / UAN (Shows in Footer)</label>
@@ -71,68 +71,43 @@
       <input type="color" id="brandColor" value="#174a83">
     </section>
 
-    <section class="panel module-panel" id="panel-salary">
-      <h3><span>Salary Slip Details</span></h3>
-      <label>Slip Number</label>
-      <input id="salarySlipNumber" placeholder="e.g. SAL-001">
+    <section class="panel module-panel" id="panel-receipt">
+      <h3><span>Cash Receipt / Raseed Details</span></h3>
       <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Month / Year</label><input id="salaryMonth" type="month"></div>
-        <div style="flex:1;"><label>Payment Date</label><input id="salaryPayDate" type="date"></div>
+        <div style="flex:1;"><label>Receipt #</label><input id="recNumber" placeholder="e.g. REC-001"></div>
+        <div style="flex:1;"><label>Date</label><input id="recDate" type="date"></div>
       </div>
-
-      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
-      <label style="font-size:12px;font-weight:800;color:var(--primary);">👤 EMPLOYEE INFORMATION</label>
-      <label>Employee Name</label>
-      <input id="salaryEmpName" placeholder="Muhammad Ali / Employee Full Name">
-      <label>Employee ID / Code</label>
-      <input id="salaryEmpId" placeholder="e.g. EMP-001">
-      <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Designation</label><input id="salaryDesignation" placeholder="Manager / Accountant"></div>
-        <div style="flex:1;"><label>Department</label><input id="salaryDept" placeholder="Accounts / Sales"></div>
-      </div>
-      <label>Date of Joining</label>
-      <input id="salaryDoj" type="date">
-      <label>Bank Account / IBAN (for transfer)</label>
-      <input id="salaryBankAc" placeholder="Meezan Bank — PK00MEZN...">
-
-      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
-      <label style="font-size:12px;font-weight:800;color:var(--success);">💰 EARNINGS</label>
-      <label>Basic Salary (Rs.)</label>
-      <input id="salaryBasic" type="number" min="0" step="any" value="30000">
-      <label>House Rent Allowance — HRA (Rs.)</label>
-      <input id="salaryHra" type="number" min="0" step="any" value="0">
-      <label>Conveyance / Transport Allowance (Rs.)</label>
-      <input id="salaryConveyance" type="number" min="0" step="any" value="0">
-      <label>Medical Allowance (Rs.)</label>
-      <input id="salaryMedical" type="number" min="0" step="any" value="0">
-      <label>Performance / Special Allowance (Rs.)</label>
-      <input id="salarySpecial" type="number" min="0" step="any" value="0">
-      <label>Overtime (Rs.)</label>
-      <input id="salaryOvertime" type="number" min="0" step="any" value="0">
-
-      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
-      <label style="font-size:12px;font-weight:800;color:#dc2626;">➖ DEDUCTIONS</label>
-      <label>Income Tax / WHT Deduction (Rs.)</label>
-      <input id="salaryTaxD" type="number" min="0" step="any" value="0">
-      <label>EOBI (Rs.)</label>
-      <input id="salaryEobi" type="number" min="0" step="any" value="0">
-      <label>PESSI / Social Security (Rs.)</label>
-      <input id="salaryPessi" type="number" min="0" step="any" value="0">
-      <label>Advance Recovery (Rs.)</label>
-      <input id="salaryAdvance" type="number" min="0" step="any" value="0">
-      <label>Other Deduction (Rs.)</label>
-      <input id="salaryOtherDeduct" type="number" min="0" step="any" value="0">
-
-      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
-      <label>Payment Method</label>
-      <select id="salaryPayMethod">
-        <option value="Bank Transfer">Bank Transfer</option>
+      <label>Payment Mode</label>
+      <select id="recMode">
         <option value="Cash">Cash</option>
-        <option value="Cheque">Cheque</option>
         <option value="JazzCash / EasyPaisa">JazzCash / EasyPaisa</option>
+        <option value="Bank Transfer / Online">Bank Transfer / Online</option>
+        <option value="Cheque">Cheque</option>
       </select>
-      <label>Notes / Remarks</label>
-      <textarea id="salaryNotes" placeholder="e.g. Salary for November 2026 — includes Eid bonus"></textarea>
+      <label>Reference / Cheque / Transaction # (Optional)</label>
+      <input id="recRef" placeholder="e.g. TID-984512 or Chq # 123456">
+
+      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
+      <label style="font-size:12px;font-weight:800;color:var(--primary);">👤 RECEIVED FROM (PAYER)</label>
+      <label>Payer / Customer Name</label>
+      <input id="recFrom" placeholder="Customer / Party Name">
+      <label>Phone Number</label>
+      <input id="recPhone" placeholder="+92 300 0000000">
+      <label>Address / Shop / City</label>
+      <textarea id="recAddress" placeholder="Customer address or city"></textarea>
+
+      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
+      <label style="font-size:12px;font-weight:800;color:var(--success);">💵 PAYMENT DETAILS</label>
+      <label>Amount Received (Rs.)</label>
+      <input id="recAmount" type="number" min="0" step="any" value="10000">
+      <label>Remaining Balance (Rs. — Optional)</label>
+      <input id="recBalance" type="number" min="0" step="any" value="0">
+      <label>Being / Payment Purpose (On Account Of)</label>
+      <textarea id="recPurpose" placeholder="e.g. Payment received against Invoice # INV-001 / Advance for order"></textarea>
+      <label>Received By (Cashier / Staff Name)</label>
+      <input id="recReceivedBy" placeholder="e.g. Muhammad Bilal (Cashier)">
+      <label>Remarks / Notes</label>
+      <textarea id="recNotes" placeholder="Thank you for your payment!"></textarea>
     </section>
 
     <section class="panel">
@@ -170,6 +145,8 @@
     </section>
     <section class="panel">
       <h3>Document &amp; Data Controls</h3>
+      <button type="button" id="resetCurrentDocBtn" class="btn-secondary">Reset Active Document</button>
+      <button type="button" id="factoryResetBtn" class="btn-danger">Factory Reset</button>
       <p id="saveStatus" style="font-size:11px;color:#059669;margin-top:10px;font-weight:600;">Auto-save active</p>
     </section>
   </aside>
@@ -177,8 +154,8 @@
   <main class="preview-area">
     <div class="preview-tools">
       <div>
-        <h3 id="previewTitle">Live Salary Slip Preview</h3>
-        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Auto Page Adjust • Never Chops Signatures</span>
+        <h3 id="previewTitle">Live Cash Receipt Preview</h3>
+        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Official Payment Raseed • Auto Amount in Words</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button type="button" id="btnFitToggle" onclick="togglePaperFit()" class="btn-secondary" style="font-size:12px;padding:8px 12px;">📱 Fit to Screen</button>
@@ -199,7 +176,7 @@
               <div><h1 id="pCompanyName">YOUR COMPANY NAME</h1></div>
             </div>
             <div class="quote-badge-box">
-              <div class="quote-title-tag" id="pDocBadge">SALARY SLIP</div>
+              <div class="quote-title-tag" id="pDocBadge">CASH RECEIPT</div>
               <div class="quote-meta-list" id="pDocMetaList"></div>
               <div id="pStatusContainer"></div>
             </div>
@@ -207,8 +184,8 @@
 
           <div class="client-section">
             <div class="client-card">
-              <h4 id="pClientHeader">Employee Details</h4>
-              <div class="client-name" id="pCustomerName">Employee Name</div>
+              <h4 id="pClientHeader">Received With Thanks From</h4>
+              <div class="client-name" id="pCustomerName">Customer Name</div>
               <div class="client-sub" id="pCustomerPhone"></div>
               <div class="client-sub" id="pCustomerAddress"></div>
             </div>
@@ -223,17 +200,16 @@
 
           <div class="bottom-grid">
             <div class="terms-box">
-              <h4 id="pTermsTitle">Remarks &amp; Payment Info</h4>
+              <h4 id="pTermsTitle">Remarks &amp; Receipt Note</h4>
               <p id="pTerms"></p>
             </div>
             <div class="totals-box" id="pTotalsContainer">
-              <div><span>Gross Earnings</span><b id="pSubtotal">Rs. 0.00</b></div>
-              <div><span>Total Deductions</span><b id="pDiscount">Rs. 0.00</b></div>
-              <div><span>Tax</span><b id="pTax">Rs. 0.00</b></div>
-              <div class="grand"><span>Net Pay</span><b id="pGrandTotal">Rs. 0.00</b></div>
+              <div><span>Amount Received</span><b id="pSubtotal">Rs. 0.00</b></div>
+              <div><span>Remaining Balance</span><b id="pDiscount">Rs. 0.00</b></div>
+              <div class="grand"><span>Total Paid</span><b id="pGrandTotal">Rs. 0.00</b></div>
               <div id="pInvoiceBalanceRows">
                 <div><span>Payment Mode</span><b id="pAmountPaid">-</b></div>
-                <div><span>Bank / A/C</span><b id="pBalanceDue">-</b></div>
+                <div><span>Received By</span><b id="pBalanceDue">-</b></div>
               </div>
             </div>
           </div>
@@ -241,11 +217,11 @@
           <div class="signatures">
             <div class="sign-block" id="stampBlock">
               <div class="sign-img-container"><img id="pStamp" alt="Stamp"></div>
-              <p id="pStampLabel">Company Stamp</p>
+              <p id="pStampLabel">Payer Signature</p>
             </div>
             <div class="sign-block" id="signatureBlock">
               <div class="sign-img-container"><img id="pSignature" alt="Signature"></div>
-              <p id="pSignatureLabel">Authorized by HR / Management</p>
+              <p id="pSignatureLabel">Received By / Authorized Signature</p>
             </div>
           </div>
 
@@ -257,8 +233,8 @@
               <div class="footer-item" id="fWebsiteWrap"><span class="icon">🌐</span><span id="pWebsite"></span></div>
             </div>
             <div class="footer-bottom-line">
-              <span>This is a computer generated salary slip.</span>
-              <span id="pDocBottomType">Confidential — Employee Copy</span>
+              <span>Computer generated payment receipt.</span>
+              <span id="pDocBottomType">Customer Payment Receipt</span>
             </div>
           </div>
         </div>
@@ -288,7 +264,7 @@
     <button type="button" onclick="hideAbout()" class="back-button">Back to Document Suite</button>
   </div>
 </section>
-<script>window.ACTIVE_MODULE = "salary";</script>
+<script>window.ACTIVE_MODULE = "receipt";</script>
 <script src="erp-core.js"></script>
 </body>
 </html>

@@ -3,21 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cheque Printing | Enterprise Business Document ERP Suite</title>
-<meta name="description" content="Print Pakistani bank cheques with exact layout alignment, A/C Payee stamp, automatic amount in words &amp; office counterfoil record.">
+<title>Expense Voucher | Enterprise Business Document ERP Suite</title>
+<meta name="description" content="Generate professional expense vouchers with category tracking, approval workflow, and A4 print-ready layout.">
 <meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
 <meta name="theme-color" content="#0f172a">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Enterprise Business Document ERP Suite">
-<meta property="og:title" content="Cheque Printing | Enterprise Business Document ERP Suite">
-<meta property="og:description" content="Print Pakistani bank cheques with exact layout alignment, A/C Payee stamp, automatic amount in words &amp; office counterfoil record.">
-<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/cheque-print.html">
+<meta property="og:title" content="Expense Voucher | Enterprise Business Document ERP Suite">
+<meta property="og:description" content="Generate professional expense vouchers with category tracking, approval workflow, and A4 print-ready layout.">
+<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/expense-voucher.html">
 <meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Cheque Printing | Enterprise Business Document ERP Suite">
-<meta name="twitter:description" content="Print Pakistani bank cheques with exact layout alignment, A/C Payee stamp &amp; automatic amount in words.">
+<meta name="twitter:title" content="Expense Voucher | Enterprise Business Document ERP Suite">
+<meta name="twitter:description" content="Generate professional expense vouchers with category tracking and approval workflow.">
 <meta name="twitter:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
 <link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=2">
@@ -25,133 +25,6 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23174a83'/%3E%3Cpath d='M28 24h44v14H28zm0 20h44v8H28zm0 15h28v8H28z' fill='%23ffffff'/%3E%3Ccircle cx='70' cy='67' r='14' fill='%23059669'/%3E%3Cpath d='M64 67l4 4 8-8' stroke='%23ffffff' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="manifest" href="./manifest.json">
 <link rel="stylesheet" href="erp-style.css">
-<style>
-  .cheque-leaf {
-    width: 100%;
-    max-width: 680px;
-    height: 315px;
-    margin: 12px auto 18px;
-    border: 2px solid #94a3b8;
-    border-radius: 8px;
-    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 55%, #f0fdf4 100%);
-    position: relative;
-    padding: 20px 26px;
-    box-sizing: border-box;
-    font-family: "Courier New", Courier, monospace;
-    color: #0f172a;
-    overflow: hidden;
-  }
-  .cheque-leaf.blank-print {
-    border-color: transparent !important;
-    background: #ffffff !important;
-  }
-  .cheque-leaf.blank-print .chq-guide {
-    visibility: hidden !important;
-  }
-  .chq-top-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 22px;
-  }
-  .chq-bank-title {
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 800;
-    color: #1e3a8a;
-    letter-spacing: 0.5px;
-  }
-  .chq-date-box {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    font-size: 15px;
-    font-weight: 800;
-    letter-spacing: 3px;
-    border-bottom: 1.5px solid #64748b;
-    padding: 2px 8px;
-    background: rgba(255,255,255,0.7);
-  }
-  .chq-ac-payee {
-    position: absolute;
-    top: 22px;
-    left: 220px;
-    border-top: 2px solid #0f172a;
-    border-bottom: 2px solid #0f172a;
-    padding: 2px 10px;
-    font-size: 11px;
-    font-weight: 900;
-    letter-spacing: 1px;
-    transform: rotate(-12deg);
-    color: #0f172a;
-  }
-  .chq-row {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin-bottom: 18px;
-  }
-  .chq-label {
-    font-size: 11px;
-    font-weight: 700;
-    color: #475569;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-  .chq-value-line {
-    flex: 1;
-    border-bottom: 1.5px dashed #64748b;
-    font-size: 16px;
-    font-weight: 800;
-    padding-bottom: 3px;
-    color: #0f172a;
-  }
-  .chq-amount-row {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    margin-bottom: 20px;
-  }
-  .chq-words-box {
-    flex: 1;
-    font-size: 13.5px;
-    font-weight: 700;
-    line-height: 1.75;
-    border-bottom: 1.5px dashed #64748b;
-    min-height: 46px;
-  }
-  .chq-figure-box {
-    width: 195px;
-    border: 2px solid #334155;
-    background: rgba(255,255,255,0.85);
-    padding: 8px 12px;
-    font-size: 17px;
-    font-weight: 900;
-    text-align: right;
-    border-radius: 4px;
-  }
-  .chq-bottom-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    margin-top: 28px;
-  }
-  .chq-micr {
-    font-size: 12px;
-    letter-spacing: 2px;
-    color: #475569;
-    font-weight: 700;
-  }
-  .chq-sign-line {
-    width: 210px;
-    border-top: 1.5px solid #334155;
-    text-align: center;
-    padding-top: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    color: #334155;
-  }
-</style>
 </head>
 <body>
 <header class="app-header">
@@ -170,8 +43,8 @@
 </header>
 
 <div class="mobile-view-tabs" id="mobileViewTabs">
-  <button type="button" class="mobile-tab-btn active" id="btnViewEditor" onclick="setMobileView('editor')">✏️ Edit Cheque</button>
-  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Cheque Preview</button>
+  <button type="button" class="mobile-tab-btn active" id="btnViewEditor" onclick="setMobileView('editor')">✏️ Edit Details</button>
+  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Voucher Preview</button>
 </div>
 
 <div class="layout view-editor" id="mainLayout">
@@ -182,7 +55,7 @@
         <span>Company Master Profile</span>
         <span style="font-size:10px;color:var(--success);font-weight:600;">Shared across all pages</span>
       </h3>
-      <label>Company / Account Holder Name</label>
+      <label>Company Name</label>
       <input id="companyName" placeholder="Your Business / Company Name">
       <label>Company Address (Shows in Footer)</label>
       <textarea id="companyAddress" placeholder="Street, Plaza, City, Pakistan"></textarea>
@@ -198,39 +71,62 @@
       <input type="color" id="brandColor" value="#174a83">
     </section>
 
-    <section class="panel module-panel" id="panel-cheque">
-      <h3><span>Cheque Details</span></h3>
-      <label>Select Pakistani Bank</label>
-      <select id="chqBank">
-        <option value="HBL (Habib Bank Limited)">HBL (Habib Bank Limited)</option>
-        <option value="Meezan Bank Limited">Meezan Bank Limited</option>
-        <option value="UBL (United Bank Limited)">UBL (United Bank Limited)</option>
-        <option value="MCB Bank Limited">MCB Bank Limited</option>
-        <option value="Allied Bank Limited (ABL)">Allied Bank Limited (ABL)</option>
-        <option value="Bank Alfalah Limited">Bank Alfalah Limited</option>
-        <option value="National Bank of Pakistan (NBP)">National Bank of Pakistan (NBP)</option>
-        <option value="Faysal Bank Limited">Faysal Bank Limited</option>
-        <option value="Askari Bank Limited">Askari Bank Limited</option>
-        <option value="Bank Al Habib Limited">Bank Al Habib Limited</option>
-      </select>
+    <section class="panel module-panel" id="panel-expense">
+      <h3><span>Expense Voucher Details</span></h3>
+      <label>Voucher Number</label>
+      <input id="expVoucherNumber" placeholder="e.g. EXP-001">
       <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Cheque #</label><input id="chqNumber" placeholder="e.g. CHQ-001"></div>
-        <div style="flex:1;"><label>Cheque Date</label><input id="chqDate" type="date"></div>
+        <div style="flex:1;"><label>Voucher Date</label><input id="expDate" type="date"></div>
+        <div style="flex:1;"><label>Ref / PO Number</label><input id="expRefNo" placeholder="Optional Ref #"></div>
       </div>
+      <label>Approval Status</label>
+      <select id="expStatus">
+        <option value="APPROVED">✅ Approved</option>
+        <option value="PENDING">⏳ Pending Approval</option>
+        <option value="REJECTED">❌ Rejected</option>
+      </select>
 
       <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
-      <label>Pay To (Payee Name)</label>
-      <input id="chqPayee" placeholder="e.g. Al-Noor Traders / Muhammad Ali">
-      <label>Amount in Figures (Rs.)</label>
-      <input id="chqAmount" type="number" min="0" step="any" value="50000">
-      <label><input type="checkbox" id="chqAcPayee" checked> Crossed Cheque (A/C PAYEE ONLY)</label>
-      <label><input type="checkbox" id="chqBlankMode"> Blank Cheque Paper Mode (Hide Bank Borders for Direct Printer)</label>
+      <label style="font-size:12px;font-weight:800;color:var(--primary);">👤 SUBMITTED BY</label>
+      <label>Employee / Person Name</label>
+      <input id="expEmpName" placeholder="Muhammad Usman / Accounts Staff">
+      <label>Employee ID</label>
+      <input id="expEmpId" placeholder="e.g. EMP-004">
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;"><label>Department</label><input id="expDept" placeholder="Sales / Admin"></div>
+        <div style="flex:1;"><label>Cost Center</label><input id="expCostCenter" placeholder="Branch / Project"></div>
+      </div>
+    </section>
 
-      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
-      <label>Account Number / Branch (For Counterfoil Record)</label>
-      <input id="chqAccountNo" placeholder="e.g. 0123-4567890-01">
-      <label>Purpose / Memo (For Office Record)</label>
-      <textarea id="chqMemo" placeholder="e.g. Payment against PO # PO-004"></textarea>
+    <section class="panel">
+      <h3>
+        <span>Expense Line Items</span>
+        <span id="itemCountBadge" style="font-size:11px;color:#64748b;">(1 Item)</span>
+      </h3>
+      <div id="itemEditors"></div>
+      <button type="button" id="addItem" style="width:100%;background:#0284c7;margin-top:6px;">+ Add Expense Item</button>
+    </section>
+
+    <section class="panel" id="panel-financials">
+      <h3>Payment &amp; Approval Details</h3>
+      <label>Payment Method</label>
+      <select id="expPayMethod">
+        <option value="Cash">Cash Payment</option>
+        <option value="Bank Transfer">Bank Transfer</option>
+        <option value="Cheque">Cheque</option>
+        <option value="Corporate Card">Corporate Card</option>
+        <option value="Reimbursement">Reimbursement (Out of Pocket)</option>
+      </select>
+      <label>Paid To (Vendor / Person)</label>
+      <input id="expPaidTo" placeholder="Vendor Name / Supplier / Employee">
+      <label>Approved By (Name &amp; Designation)</label>
+      <input id="expApprovedBy" placeholder="e.g. Mr. Ahmed — Finance Manager">
+      <label>Discount (%)</label>
+      <input id="discount" type="number" value="0" min="0" max="100">
+      <label>Tax (%)</label>
+      <input id="tax" type="number" value="0" min="0">
+      <label>Notes / Purpose</label>
+      <textarea id="terms" placeholder="e.g. Office stationery purchased for Head Office — Nov 2026"></textarea>
     </section>
 
     <section class="panel">
@@ -268,6 +164,8 @@
     </section>
     <section class="panel">
       <h3>Document &amp; Data Controls</h3>
+      <button type="button" id="resetCurrentDocBtn" class="btn-secondary">Reset Active Document</button>
+      <button type="button" id="factoryResetBtn" class="btn-danger">Factory Reset</button>
       <p id="saveStatus" style="font-size:11px;color:#059669;margin-top:10px;font-weight:600;">Auto-save active</p>
     </section>
   </aside>
@@ -275,8 +173,8 @@
   <main class="preview-area">
     <div class="preview-tools">
       <div>
-        <h3 id="previewTitle">Live Cheque Printing Preview</h3>
-        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Exact Cheque Alignment • Counterfoil Office Record</span>
+        <h3 id="previewTitle">Live Expense Voucher Preview</h3>
+        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Auto Page Adjust • Never Chops Signatures</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button type="button" id="btnFitToggle" onclick="togglePaperFit()" class="btn-secondary" style="font-size:12px;padding:8px 12px;">📱 Fit to Screen</button>
@@ -297,45 +195,53 @@
               <div><h1 id="pCompanyName">YOUR COMPANY NAME</h1></div>
             </div>
             <div class="quote-badge-box">
-              <div class="quote-title-tag" id="pDocBadge">CHEQUE VOUCHER</div>
+              <div class="quote-title-tag" id="pDocBadge">EXPENSE VOUCHER</div>
               <div class="quote-meta-list" id="pDocMetaList"></div>
               <div id="pStatusContainer"></div>
             </div>
           </div>
 
-          <div id="chequeLeafContainer"></div>
-
           <div class="client-section">
             <div class="client-card">
-              <h4 id="pClientHeader">Cheque Counterfoil &amp; Office Record</h4>
-              <div class="client-name" id="pCustomerName">Payee Name</div>
+              <h4 id="pClientHeader">Submitted By</h4>
+              <div class="client-name" id="pCustomerName">Employee Name</div>
               <div class="client-sub" id="pCustomerPhone"></div>
               <div class="client-sub" id="pCustomerAddress"></div>
             </div>
           </div>
 
+          <table>
+            <thead id="previewTableHead"></thead>
+            <tbody id="previewItems"></tbody>
+          </table>
+
           <div id="pExtraInfoBox"></div>
 
           <div class="bottom-grid">
             <div class="terms-box">
-              <h4 id="pTermsTitle">Cheque Memo / Purpose</h4>
+              <h4 id="pTermsTitle">Purpose &amp; Notes</h4>
               <p id="pTerms"></p>
             </div>
             <div class="totals-box" id="pTotalsContainer">
-              <div><span>Cheque Amount</span><b id="pSubtotal">Rs. 0.00</b></div>
-              <div><span>Cheque Type</span><b id="pDiscount">A/C Payee</b></div>
-              <div class="grand"><span>Total Payable</span><b id="pGrandTotal">Rs. 0.00</b></div>
+              <div><span>Subtotal</span><b id="pSubtotal">Rs. 0.00</b></div>
+              <div><span>Discount</span><b id="pDiscount">Rs. 0.00</b></div>
+              <div><span>Tax</span><b id="pTax">Rs. 0.00</b></div>
+              <div class="grand"><span>Total Amount</span><b id="pGrandTotal">Rs. 0.00</b></div>
+              <div id="pInvoiceBalanceRows">
+                <div><span>Payment Mode</span><b id="pAmountPaid">-</b></div>
+                <div><span>Paid To</span><b id="pBalanceDue">-</b></div>
+              </div>
             </div>
           </div>
 
           <div class="signatures">
             <div class="sign-block" id="stampBlock">
               <div class="sign-img-container"><img id="pStamp" alt="Stamp"></div>
-              <p id="pStampLabel">Prepared By</p>
+              <p id="pStampLabel">Submitted By</p>
             </div>
             <div class="sign-block" id="signatureBlock">
               <div class="sign-img-container"><img id="pSignature" alt="Signature"></div>
-              <p id="pSignatureLabel">Authorized Signatory</p>
+              <p id="pSignatureLabel">Approved By</p>
             </div>
           </div>
 
@@ -347,8 +253,8 @@
               <div class="footer-item" id="fWebsiteWrap"><span class="icon">🌐</span><span id="pWebsite"></span></div>
             </div>
             <div class="footer-bottom-line">
-              <span>Cheque printing &amp; counterfoil record.</span>
-              <span id="pDocBottomType">Bank Cheque Record</span>
+              <span>Computer Generated Expense Voucher</span>
+              <span id="pDocBottomType">Official Finance Record</span>
             </div>
           </div>
         </div>
@@ -378,7 +284,7 @@
     <button type="button" onclick="hideAbout()" class="back-button">Back to Document Suite</button>
   </div>
 </section>
-<script>window.ACTIVE_MODULE = "cheque";</script>
+<script>window.ACTIVE_MODULE = "expense";</script>
 <script src="erp-core.js"></script>
 </body>
 </html>

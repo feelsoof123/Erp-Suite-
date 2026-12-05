@@ -1712,3 +1712,44 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
     visibility: hidden !important;
   }
 }
+
+/* About modal (dashboard) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(15, 23, 42, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.hidden { display: none !important; }
+.modal-card {
+  background: #ffffff;
+  border-radius: 14px;
+  max-width: 480px;
+  width: 100%;
+  padding: 26px;
+  position: relative;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+  color: #172033;
+}
+.modal-card h3 { margin: 0 0 10px; font-size: 19px; color: #0f172a; }
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 14px;
+  cursor: pointer;
+}
+.modal-close:hover { background: #e2e8f0; }
+@media print {
+  .modal-overlay { display: none !important; }
+}

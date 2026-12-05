@@ -1,39 +1,187 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Enterprise Business Document ERP Suite</title>
-    <meta
-      name="description"
-      content="15-Module Commercial Document, Inventory, Accounts, HR & Production ERP Suite with Live Progress Analytics, Offline Storage, and Editable PDF Workflow."
-    />
-    <meta property="og:title" content="Enterprise Business Document ERP Suite" />
-    <meta
-      property="og:description"
-      content="15-Module Commercial Document, Inventory, Accounts, HR & Production ERP Suite."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="./og-image.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#174a83" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="ERP Suite" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-    <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <script type="module" crossorigin src="./index-DArvHuCJ.js"></script>
-    <link rel="stylesheet" crossorigin href="./index-BCBSAcn9.css">
-  <link rel="manifest" href="./manifest.webmanifest"></head>
-  <body>
-    <div id="root"></div>
-  </body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Executive Dashboard | Enterprise Business Document ERP Suite</title>
+<meta name="description" content="15-Module Offline-First Commercial Document, Inventory, Accounts, HR & Production ERP Suite.">
+<meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
+<meta name="theme-color" content="#0f172a">
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="erp-style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand-title">
+    <h2><a href="index.html">Enterprise Business Document ERP Suite</a></h2>
+    <span class="badge-pro">15 Modules · Free &amp; Offline</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <a href="https://github.com/feelsoof123" target="_blank" rel="noopener noreferrer" class="github-badge-link" title="Visit feelsoof123 on GitHub">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <span>feelsoof123</span>
+    </a>
+    <button type="button" onclick="showAbout()" style="background:#1e293b;border:1px solid #334155;">About</button>
+  </div>
+</header>
+
+<main class="dash-wrap">
+  <section class="dash-hero">
+    <div class="dash-hero-main">
+      <div class="dash-eyebrow" id="dashCompanyLabel">Offline-First Enterprise Suite · Zero Cost · Private Local Storage</div>
+      <h1>Executive Business Dashboard</h1>
+      <p>Manage quotations, tax invoices, inventory, accounts, CRM, production, and HR from one unified workspace. All data stays safely in your browser.</p>
+    </div>
+    <div class="dash-quick-actions">
+      <a href="quotation.html" class="dash-qa-btn primary">+ New Quotation</a>
+      <a href="invoice.html" class="dash-qa-btn success">+ New Tax Invoice</a>
+      <a href="cash-receipt.html" class="dash-qa-btn">+ Cash Receipt</a>
+      <a href="inventory.html" class="dash-qa-btn">+ Stock Item</a>
+      <button type="button" class="dash-qa-btn outline" onclick="exportErpBackupJson()">⬇ Export Backup</button>
+      <label class="dash-qa-btn outline" style="cursor:pointer;margin:0;">
+        ⬆ Restore Backup
+        <input type="file" id="erpBackupImportInput" accept=".json,application/json" style="display:none;" onchange="importErpBackupJson(this)">
+      </label>
+    </div>
+  </section>
+
+  <section class="dash-section">
+    <div class="dash-section-head">
+      <div>
+        <h2>Financial &amp; Operations Overview</h2>
+        <span class="dash-sub">Live metrics for <strong id="execKpiMonth">This Month</strong></span>
+      </div>
+      <div class="dash-storage-pill" id="dashStorageHealth">Storage: Ready</div>
+    </div>
+    <div class="dash-kpi-grid" id="execKpiGrid"></div>
+  </section>
+
+  <section class="dash-two-col">
+    <div class="dash-card">
+      <div class="dash-card-head">
+        <h3>Recent Documents &amp; Activity</h3>
+        <span class="dash-badge" id="dashHistoryCount">0 records</span>
+      </div>
+      <div id="dashRecentDocs" class="dash-list"></div>
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-head">
+        <h3>Action Center &amp; Pipeline</h3>
+        <span class="dash-badge" id="dashAlertBadge">Live</span>
+      </div>
+      <div id="dashPipelineSummary" class="dash-pipeline-grid"></div>
+      <div id="dashAlertsPreview" class="dash-list" style="margin-top:12px;"></div>
+    </div>
+  </section>
+
+  <section class="dash-section">
+    <div class="dash-section-head">
+      <div>
+        <h2>All 15 ERP Modules</h2>
+        <span class="dash-sub">Click any module to open its A4 workspace &amp; live preview</span>
+      </div>
+      <input type="search" id="dashModuleFilter" class="dash-filter-input" placeholder="Filter modules (e.g. invoice, stock, salary, fbr)...">
+    </div>
+
+    <div class="dash-module-groups" id="dashModuleGroups">
+      <div class="dash-group">
+        <h3 class="dash-group-title">Commercial &amp; Trade Documents</h3>
+        <div class="dash-module-grid">
+          <a href="quotation.html" class="dash-mod-card" data-mod="quotation price estimate">
+            <span class="dash-mod-icon">📄</span>
+            <div><strong>Quotation Maker</strong><p>Estimates, attachments &amp; 1-click convert to Invoice</p></div>
+          </a>
+          <a href="invoice.html" class="dash-mod-card" data-mod="invoice tax sales billing">
+            <span class="dash-mod-icon">🧾</span>
+            <div><strong>Tax / Sales Invoice</strong><p>UNPAID/PARTIAL/PAID badges, IBAN &amp; stock deduct</p></div>
+          </a>
+          <a href="proforma-invoice.html" class="dash-mod-card" data-mod="proforma international trade export">
+            <span class="dash-mod-icon">📋</span>
+            <div><strong>Proforma Invoice</strong><p>FOB/CIF trade terms, SWIFT/IBAN &amp; convert</p></div>
+          </a>
+          <a href="purchase-order.html" class="dash-mod-card" data-mod="purchase order po vendor supplier">
+            <span class="dash-mod-icon">📦</span>
+            <div><strong>Purchase Order (PO)</strong><p>Vendor orders, delivery deadline &amp; stock-in sync</p></div>
+          </a>
+          <a href="delivery-challan.html" class="dash-mod-card" data-mod="delivery challan dispatch bilty transport">
+            <span class="dash-mod-icon">🚚</span>
+            <div><strong>Delivery Challan</strong><p>Vehicle, driver, bilty tracking &amp; price hide toggle</p></div>
+          </a>
+          <a href="fbr-invoice.html" class="dash-mod-card" data-mod="fbr tax invoice pakistan ntn strn pos qr">
+            <span class="dash-mod-icon">🏛️</span>
+            <div><strong>FBR Tax Invoice</strong><p>NTN/STRN fields, 17% GST &amp; FBR POS QR code</p></div>
+          </a>
+        </div>
+      </div>
+
+      <div class="dash-group">
+        <h3 class="dash-group-title">Operations, Inventory &amp; CRM</h3>
+        <div class="dash-module-grid">
+          <a href="inventory.html" class="dash-mod-card" data-mod="inventory stock sku warehouse reorder">
+            <span class="dash-mod-icon">🏭</span>
+            <div><strong>Inventory &amp; Stock</strong><p>SKU tracking, reorder alerts &amp; in/out audit logs</p></div>
+          </a>
+          <a href="production.html" class="dash-mod-card" data-mod="production job card bom manufacturing">
+            <span class="dash-mod-icon">⚙️</span>
+            <div><strong>Production / Job Card</strong><p>Stage pipeline, supervisor &amp; Bill of Materials</p></div>
+          </a>
+          <a href="crm.html" class="dash-mod-card" data-mod="crm leads customers pipeline deals">
+            <span class="dash-mod-icon">👥</span>
+            <div><strong>CRM &amp; Leads</strong><p>Deal pipeline, follow-ups &amp; 1-click quotation</p></div>
+          </a>
+          <a href="accounts.html" class="dash-mod-card" data-mod="accounts ledger payments receivables payables">
+            <span class="dash-mod-icon">💰</span>
+            <div><strong>Accounts &amp; Ledger</strong><p>Receipts, payables, receivables &amp; net cashflow</p></div>
+          </a>
+        </div>
+      </div>
+
+      <div class="dash-group">
+        <h3 class="dash-group-title">HR, Payroll &amp; Finance</h3>
+        <div class="dash-module-grid">
+          <a href="salary-slip.html" class="dash-mod-card" data-mod="salary slip payroll hr employee">
+            <span class="dash-mod-icon">👔</span>
+            <div><strong>Salary Slip</strong><p>Earnings, deductions, allowances &amp; net pay</p></div>
+          </a>
+          <a href="expense-voucher.html" class="dash-mod-card" data-mod="expense voucher petty cash approval">
+            <span class="dash-mod-icon">📑</span>
+            <div><strong>Expense Voucher</strong><p>Itemized expenses with approval signatures</p></div>
+          </a>
+          <a href="cash-receipt.html" class="dash-mod-card" data-mod="cash receipt raseed payment">
+            <span class="dash-mod-icon">💵</span>
+            <div><strong>Cash Receipt</strong><p>Payment raseed with PKR amount in words</p></div>
+          </a>
+          <a href="cheque-print.html" class="dash-mod-card" data-mod="cheque print bank payee counterfoil">
+            <span class="dash-mod-icon">🏦</span>
+            <div><strong>Cheque Printing</strong><p>A/C Payee cheque layout &amp; counterfoil stub</p></div>
+          </a>
+          <a href="attendance-sheet.html" class="dash-mod-card" data-mod="attendance sheet staff register overtime">
+            <span class="dash-mod-icon">📅</span>
+            <div><strong>Attendance Sheet</strong><p>Monthly staff present, absent, leave &amp; OT log</p></div>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="aboutModal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <button type="button" class="modal-close" onclick="hideAbout()">✕</button>
+    <h3>Enterprise Business Document ERP Suite</h3>
+    <p style="font-size:13px;color:#475569;line-height:1.6;">
+      100% free, offline-first, privacy-respecting 15-module ERP system. All business records, contacts, inventory, and documents are stored locally in your browser (IndexedDB &amp; localStorage) and never leave your device.
+    </p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
+      <button type="button" onclick="hideAbout()" style="width:auto;padding:8px 16px;">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>window.ACTIVE_MODULE = "dashboard";</script>
+<script src="erp-core.js"></script>
+</body>
 </html>

@@ -3,21 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Expense Voucher | Enterprise Business Document ERP Suite</title>
-<meta name="description" content="Generate professional expense vouchers with category tracking, approval workflow, and A4 print-ready layout.">
+<title>Attendance Sheet | Enterprise Business Document ERP Suite</title>
+<meta name="description" content="Monthly Staff Attendance Sheet with present, absent, leave, late &amp; overtime tracking and A4 print-ready HR report.">
 <meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
 <meta name="theme-color" content="#0f172a">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Enterprise Business Document ERP Suite">
-<meta property="og:title" content="Expense Voucher | Enterprise Business Document ERP Suite">
-<meta property="og:description" content="Generate professional expense vouchers with category tracking, approval workflow, and A4 print-ready layout.">
-<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/expense-voucher.html">
+<meta property="og:title" content="Attendance Sheet | Enterprise Business Document ERP Suite">
+<meta property="og:description" content="Monthly Staff Attendance Sheet with present, absent, leave, late &amp; overtime tracking and A4 print-ready HR report.">
+<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/attendance-sheet.html">
 <meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Expense Voucher | Enterprise Business Document ERP Suite">
-<meta name="twitter:description" content="Generate professional expense vouchers with category tracking and approval workflow.">
+<meta name="twitter:title" content="Attendance Sheet | Enterprise Business Document ERP Suite">
+<meta name="twitter:description" content="Monthly Staff Attendance Sheet with present, absent, leave, late &amp; overtime tracking.">
 <meta name="twitter:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
 <link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=2">
@@ -43,8 +43,8 @@
 </header>
 
 <div class="mobile-view-tabs" id="mobileViewTabs">
-  <button type="button" class="mobile-tab-btn active" id="btnViewEditor" onclick="setMobileView('editor')">✏️ Edit Details</button>
-  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Voucher Preview</button>
+  <button type="button" class="mobile-tab-btn active" id="btnViewEditor" onclick="setMobileView('editor')">✏️ Edit Attendance</button>
+  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Sheet Preview</button>
 </div>
 
 <div class="layout view-editor" id="mainLayout">
@@ -71,62 +71,30 @@
       <input type="color" id="brandColor" value="#174a83">
     </section>
 
-    <section class="panel module-panel" id="panel-expense">
-      <h3><span>Expense Voucher Details</span></h3>
-      <label>Voucher Number</label>
-      <input id="expVoucherNumber" placeholder="e.g. EXP-001">
+    <section class="panel module-panel" id="panel-attendance">
+      <h3><span>Attendance Sheet Settings</span></h3>
       <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Voucher Date</label><input id="expDate" type="date"></div>
-        <div style="flex:1;"><label>Ref / PO Number</label><input id="expRefNo" placeholder="Optional Ref #"></div>
+        <div style="flex:1;"><label>Sheet #</label><input id="attNumber" placeholder="e.g. ATT-001"></div>
+        <div style="flex:1;"><label>Month / Year</label><input id="attMonth" type="month"></div>
       </div>
-      <label>Approval Status</label>
-      <select id="expStatus">
-        <option value="APPROVED">✅ Approved</option>
-        <option value="PENDING">⏳ Pending Approval</option>
-        <option value="REJECTED">❌ Rejected</option>
-      </select>
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;"><label>Department / Branch</label><input id="attDept" placeholder="All Staff / Factory"></div>
+        <div style="flex:1;"><label>Total Working Days</label><input id="attWorkDays" type="number" min="1" max="31" value="26"></div>
+      </div>
+      <label>HR / Supervisor Name</label>
+      <input id="attSupervisor" placeholder="e.g. Tariq Mahmood (HR Manager)">
 
       <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
-      <label style="font-size:12px;font-weight:800;color:var(--primary);">👤 SUBMITTED BY</label>
-      <label>Employee / Person Name</label>
-      <input id="expEmpName" placeholder="Muhammad Usman / Accounts Staff">
-      <label>Employee ID</label>
-      <input id="expEmpId" placeholder="e.g. EMP-004">
-      <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Department</label><input id="expDept" placeholder="Sales / Admin"></div>
-        <div style="flex:1;"><label>Cost Center</label><input id="expCostCenter" placeholder="Branch / Project"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <label style="font-size:12px;font-weight:800;color:var(--primary);margin:0;">👥 STAFF ATTENDANCE LIST</label>
+        <span id="attStaffCount" style="font-size:11px;color:#64748b;font-weight:700;"></span>
       </div>
-    </section>
+      <div id="attStaffEditors"></div>
+      <button type="button" id="addAttStaffBtn" style="margin-top:8px;">+ Add Staff Member</button>
 
-    <section class="panel">
-      <h3>
-        <span>Expense Line Items</span>
-        <span id="itemCountBadge" style="font-size:11px;color:#64748b;">(1 Item)</span>
-      </h3>
-      <div id="itemEditors"></div>
-      <button type="button" id="addItem" style="width:100%;background:#0284c7;margin-top:6px;">+ Add Expense Item</button>
-    </section>
-
-    <section class="panel" id="panel-financials">
-      <h3>Payment &amp; Approval Details</h3>
-      <label>Payment Method</label>
-      <select id="expPayMethod">
-        <option value="Cash">Cash Payment</option>
-        <option value="Bank Transfer">Bank Transfer</option>
-        <option value="Cheque">Cheque</option>
-        <option value="Corporate Card">Corporate Card</option>
-        <option value="Reimbursement">Reimbursement (Out of Pocket)</option>
-      </select>
-      <label>Paid To (Vendor / Person)</label>
-      <input id="expPaidTo" placeholder="Vendor Name / Supplier / Employee">
-      <label>Approved By (Name &amp; Designation)</label>
-      <input id="expApprovedBy" placeholder="e.g. Mr. Ahmed — Finance Manager">
-      <label>Discount (%)</label>
-      <input id="discount" type="number" value="0" min="0" max="100">
-      <label>Tax (%)</label>
-      <input id="tax" type="number" value="0" min="0">
-      <label>Notes / Purpose</label>
-      <textarea id="terms" placeholder="e.g. Office stationery purchased for Head Office — Nov 2026"></textarea>
+      <hr style="margin:14px 0;border:0;border-top:1px solid #e2e8f0;">
+      <label>HR Remarks / Notes</label>
+      <textarea id="attNotes" placeholder="Monthly attendance verified for payroll processing."></textarea>
     </section>
 
     <section class="panel">
@@ -164,6 +132,8 @@
     </section>
     <section class="panel">
       <h3>Document &amp; Data Controls</h3>
+      <button type="button" id="resetCurrentDocBtn" class="btn-secondary">Reset Active Document</button>
+      <button type="button" id="factoryResetBtn" class="btn-danger">Factory Reset</button>
       <p id="saveStatus" style="font-size:11px;color:#059669;margin-top:10px;font-weight:600;">Auto-save active</p>
     </section>
   </aside>
@@ -171,8 +141,8 @@
   <main class="preview-area">
     <div class="preview-tools">
       <div>
-        <h3 id="previewTitle">Live Expense Voucher Preview</h3>
-        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Auto Page Adjust • Never Chops Signatures</span>
+        <h3 id="previewTitle">Live Attendance Sheet Preview</h3>
+        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Monthly Staff Register • Auto Attendance %</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button type="button" id="btnFitToggle" onclick="togglePaperFit()" class="btn-secondary" style="font-size:12px;padding:8px 12px;">📱 Fit to Screen</button>
@@ -193,7 +163,7 @@
               <div><h1 id="pCompanyName">YOUR COMPANY NAME</h1></div>
             </div>
             <div class="quote-badge-box">
-              <div class="quote-title-tag" id="pDocBadge">EXPENSE VOUCHER</div>
+              <div class="quote-title-tag" id="pDocBadge">ATTENDANCE SHEET</div>
               <div class="quote-meta-list" id="pDocMetaList"></div>
               <div id="pStatusContainer"></div>
             </div>
@@ -201,8 +171,8 @@
 
           <div class="client-section">
             <div class="client-card">
-              <h4 id="pClientHeader">Submitted By</h4>
-              <div class="client-name" id="pCustomerName">Employee Name</div>
+              <h4 id="pClientHeader">Register Details</h4>
+              <div class="client-name" id="pCustomerName">Department</div>
               <div class="client-sub" id="pCustomerPhone"></div>
               <div class="client-sub" id="pCustomerAddress"></div>
             </div>
@@ -217,29 +187,24 @@
 
           <div class="bottom-grid">
             <div class="terms-box">
-              <h4 id="pTermsTitle">Purpose &amp; Notes</h4>
+              <h4 id="pTermsTitle">HR Remarks</h4>
               <p id="pTerms"></p>
             </div>
             <div class="totals-box" id="pTotalsContainer">
-              <div><span>Subtotal</span><b id="pSubtotal">Rs. 0.00</b></div>
-              <div><span>Discount</span><b id="pDiscount">Rs. 0.00</b></div>
-              <div><span>Tax</span><b id="pTax">Rs. 0.00</b></div>
-              <div class="grand"><span>Total Amount</span><b id="pGrandTotal">Rs. 0.00</b></div>
-              <div id="pInvoiceBalanceRows">
-                <div><span>Payment Mode</span><b id="pAmountPaid">-</b></div>
-                <div><span>Paid To</span><b id="pBalanceDue">-</b></div>
-              </div>
+              <div><span>Total Staff</span><b id="pSubtotal">0</b></div>
+              <div><span>Working Days</span><b id="pDiscount">26</b></div>
+              <div class="grand"><span>Avg Attendance</span><b id="pGrandTotal">0%</b></div>
             </div>
           </div>
 
           <div class="signatures">
             <div class="sign-block" id="stampBlock">
               <div class="sign-img-container"><img id="pStamp" alt="Stamp"></div>
-              <p id="pStampLabel">Submitted By</p>
+              <p id="pStampLabel">Prepared By (Timekeeper / HR)</p>
             </div>
             <div class="sign-block" id="signatureBlock">
               <div class="sign-img-container"><img id="pSignature" alt="Signature"></div>
-              <p id="pSignatureLabel">Approved By</p>
+              <p id="pSignatureLabel">Approved By (Manager)</p>
             </div>
           </div>
 
@@ -251,8 +216,8 @@
               <div class="footer-item" id="fWebsiteWrap"><span class="icon">🌐</span><span id="pWebsite"></span></div>
             </div>
             <div class="footer-bottom-line">
-              <span>Computer Generated Expense Voucher</span>
-              <span id="pDocBottomType">Official Finance Record</span>
+              <span>Monthly staff attendance record.</span>
+              <span id="pDocBottomType">HR Attendance Register</span>
             </div>
           </div>
         </div>
@@ -282,7 +247,7 @@
     <button type="button" onclick="hideAbout()" class="back-button">Back to Document Suite</button>
   </div>
 </section>
-<script>window.ACTIVE_MODULE = "expense";</script>
+<script>window.ACTIVE_MODULE = "attendance";</script>
 <script src="erp-core.js"></script>
 </body>
 </html>

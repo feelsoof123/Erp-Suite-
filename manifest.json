@@ -1,13 +1,13 @@
 {
   "name": "Enterprise Business Document ERP Suite",
   "short_name": "ERP Suite",
+  "id": "./index.html",
   "description": "15-Module Offline-First Commercial Document, Inventory, Accounts, HR & Production ERP Suite.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#174a83",
-  "orientation": "any",
   "icons": [
     {
       "src": "./icon-192.png",
@@ -20,14 +20,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    },
-    {
-      "src": "./apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
     }
-  ],
-  "id": "./",
-  "prefer_related_applications": false
+  ]
 }

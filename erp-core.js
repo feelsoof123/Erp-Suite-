@@ -595,8 +595,10 @@ function initCounters() {
 }
 
 function numberToWordsPKR(num) {
-  const n = Math.floor(Number(num) || 0);
-  if (n <= 0) return "Zero Rupees Only";
+  const raw = Number(num) || 0;
+  const n = Math.floor(raw);
+  const paise = Math.round((raw - n) * 100);
+  if (n <= 0 && paise <= 0) return "Zero Rupees Only";
   const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
     "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
   const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
@@ -617,8 +619,10 @@ function numberToWordsPKR(num) {
   if (crore) parts.push(threeDigits(crore) + " Crore");
   if (lakh) parts.push(twoDigits(lakh) + " Lac");
   if (thousand) parts.push(twoDigits(thousand) + " Thousand");
-  if (rest) parts.push(threeDigits(rest));
-  return parts.join(" ") + " Rupees Only";
+  if (rest || n === 0) parts.push(threeDigits(rest) || "Zero");
+  let out = parts.join(" ") + " Rupees";
+  if (paise > 0) out += " and " + twoDigits(paise) + " Paise";
+  return out + " Only";
 }
 
 function renderAttendanceEditors() {
@@ -2226,8 +2230,12 @@ function refreshActiveModuleUi() {
   if (typeof updateShellBadges === "function") updateShellBadges();
 }
 
+let lastExternalSyncAt = 0;
 function handleExternalSync(payload) {
   if (payload && payload.senderTab === ERP_TAB_ID) return;
+  const now = Date.now();
+  if (now - lastExternalSyncAt < 400) return; // BroadcastChannel + storage event dono aate hain — ek hi baar sync karo
+  lastExternalSyncAt = now;
   loadData();
   refreshActiveModuleUi();
 }
@@ -2412,6 +2420,9 @@ function applyParsedState(parsed) {
   }
   if (parsed.managementData) mergeManagementData(parsed.managementData);
   if (Array.isArray(parsed.recycleBin)) recycleBin = parsed.recycleBin;
+  if (parsed.counters && typeof parsed.counters === "object") {
+    try { localStorage.setItem(APP_CONFIG.countersKey, JSON.stringify(parsed.counters)); } catch (e) {}
+  }
 }
 
 function loadData() {
@@ -2473,6 +2484,11 @@ function handleImage(input, setter) {
 
 // ABOUT MODAL
 function showAbout() {
+  const modal = $("aboutModal");
+  if (modal) {
+    modal.classList.remove("hidden");
+    return;
+  }
   const main = $("mainLayout") || $("dashboardMain");
   if (main) main.classList.add("hidden");
   const about = $("aboutSection");
@@ -2496,6 +2512,11 @@ function showAbout() {
 }
 
 function hideAbout() {
+  const modal = $("aboutModal");
+  if (modal) {
+    modal.classList.add("hidden");
+    return;
+  }
   const about = $("aboutSection");
   const main = $("mainLayout") || $("dashboardMain");
   if (about) {
@@ -2812,38 +2833,6 @@ function bindEditorEvents() {
         rate: 0
       });
       renderItems();
-      updatePreview();
-      saveData();
-    });
-  }
-
-  if ($("addAttStaffBtn")) {
-    $("addAttStaffBtn").addEventListener("click", () => {
-      if (!moduleData.attendance) return;
-      if (!Array.isArray(moduleData.attendance.staff)) moduleData.attendance.staff = [];
-      moduleData.attendance.staff.push({ name: "New Staff", designation: "Staff", present: 26, absent: 0, leave: 0, late: 0, ot: 0 });
-      renderAttendanceEditors();
-      updatePreview();
-      saveData();
-    });
-  }
-
-  if ($("attStaffEditors")) {
-    $("attStaffEditors").addEventListener("input", e => {
-      const i = e.target.getAttribute("data-att-i");
-      const k = e.target.getAttribute("data-att-key");
-      if (i === null || !k || !moduleData.attendance) return;
-      const row = moduleData.attendance.staff[Number(i)];
-      if (!row) return;
-      row[k] = (k === "name" || k === "designation") ? e.target.value : (Number(e.target.value) || 0);
-      updatePreview();
-      saveData();
-    });
-    $("attStaffEditors").addEventListener("click", e => {
-      const rem = e.target.getAttribute("data-att-remove");
-      if (rem === null || !moduleData.attendance) return;
-      moduleData.attendance.staff.splice(Number(rem), 1);
-      renderAttendanceEditors();
       updatePreview();
       saveData();
     });
@@ -3358,9 +3347,19 @@ function initInventoryPage() {
     $("invKpiValue").textContent = "Rs. " + money(totalVal);
     $("invKpiLow").textContent = lowCount;
 
+    const warehouses = [...new Set(items.map(it => String(it.warehouse || "").trim()).filter(Boolean))].sort();
+    const whSel = $("invWarehouseFilter");
+    if (whSel) {
+      const currentWh = whSel.value || "all";
+      whSel.innerHTML = '<option value="all">All Warehouses</option>' +
+        warehouses.map(w => `<option value="${safeText(w)}" ${w === currentWh ? "selected" : ""}>${safeText(w)}</option>`).join("");
+    }
+    const whFilter = whSel ? whSel.value : "all";
+
     const filtered = items.filter(it => {
       const isLow = (Number(it.qty) || 0) <= (Number(it.reorderLevel) || 0);
       if (filter === "low" && !isLow) return false;
+      if (whFilter !== "all" && String(it.warehouse || "") !== whFilter) return false;
       if (!query) return true;
       return [it.sku, it.name, it.category, it.warehouse].some(v => String(v || "").toLowerCase().includes(query));
     });
@@ -3370,12 +3369,14 @@ function initInventoryPage() {
       const r = Number(it.reorderLevel) || 0;
       const isLow = q <= r;
       const val = q * (Number(it.costPrice) || 0);
+      const margin = (Number(it.sellPrice) || 0) - (Number(it.costPrice) || 0);
       return `
         <tr>
           <td><strong>${safeText(it.sku)}</strong></td>
           <td><div style="font-weight:700;color:#0f172a;">${safeText(it.name)}</div><div style="font-size:11px;color:#64748b;">${safeText(it.category || "General")} • ${safeText(it.warehouse || "Main")}</div></td>
           <td><strong>${fmtQty(q)}</strong> ${safeText(it.unit)} <div style="font-size:10.5px;color:#64748b;">Min: ${fmtQty(r)}</div></td>
           <td>Rs. ${money(it.costPrice)} / ${money(it.sellPrice)}</td>
+          <td style="font-weight:700;color:${margin >= 0 ? "#059669" : "#dc2626"};">Rs. ${money(margin)}</td>
           <td><strong>Rs. ${money(val)}</strong></td>
           <td><span class="badge-pill ${isLow ? "badge-low" : "badge-ok"}">${isLow ? "Low Stock" : "In Stock"}</span></td>
           <td class="no-print-mgmt" style="white-space:nowrap;">
@@ -3427,6 +3428,7 @@ function initInventoryPage() {
   $("invCancelBtn").addEventListener("click", clearInvForm);
   $("invSearch").addEventListener("input", renderInventory);
   $("invFilter").addEventListener("change", renderInventory);
+  if ($("invWarehouseFilter")) $("invWarehouseFilter").addEventListener("change", renderInventory);
 
   $("invTableBody").addEventListener("click", e => {
     const inId = e.target.dataset.invIn;
@@ -4273,7 +4275,8 @@ function exportErpBackupJson() {
     suppliers,
     moduleData,
     managementData,
-    recycleBin
+    recycleBin,
+    counters: (() => { try { return JSON.parse(localStorage.getItem(APP_CONFIG.countersKey) || "{}"); } catch (e) { return {}; } })()
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -4478,8 +4481,7 @@ const ERP_MODULE_PAGES = {
   fbr: "fbr-invoice.html", purchaseOrder: "purchase-order.html",
   deliveryChallan: "delivery-challan.html", proformaInvoice: "proforma-invoice.html",
   salary: "salary-slip.html", expense: "expense-voucher.html", receipt: "cash-receipt.html",
-  cheque: "cheque-print.html", attendance: "attendance-sheet.html", accounts: "accounts.html",
-  crm: "crm.html", inventory: "inventory.html", production: "production.html"
+  cheque: "cheque-print.html", attendance: "attendance-sheet.html", production: "production.html"
 };
 let erpPdfLibPromise = null;
 let erpHtml2PdfPromise = null;
@@ -4489,6 +4491,8 @@ function loadErpPdfLib() {
   if (!erpPdfLibPromise) erpPdfLibPromise = new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+    s.integrity = "sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI";
+    s.crossOrigin = "anonymous";
     s.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error("PDF library load nahi hui."));
     s.onerror = () => reject(new Error("PDF library load nahi ho saki. Internet connection check karein."));
     document.head.appendChild(s);
@@ -4500,6 +4504,8 @@ function loadErpHtml2Pdf() {
   if (!erpHtml2PdfPromise) erpHtml2PdfPromise = new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+    s.integrity = "sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc";
+    s.crossOrigin = "anonymous";
     s.onload = () => window.html2pdf ? resolve(window.html2pdf) : reject(new Error("PDF export library load nahi hui."));
     s.onerror = () => reject(new Error("PDF export library load nahi ho saki. Internet connection check karein."));
     document.head.appendChild(s);
@@ -4516,12 +4522,25 @@ function getErpEditableSnapshot() {
     .map(el => ({ id: el.id, tag: el.tagName.toLowerCase(), type: el.type || "", value: el.value,
       checked: el.type === "checkbox" || el.type === "radio" ? !!el.checked : undefined }))
     .filter(x => x.id);
-  return { schema: ERP_PDF_SCHEMA, module: currentModule, createdAt: new Date().toISOString(), fields,
+  const snapshot = { schema: ERP_PDF_SCHEMA, module: currentModule, createdAt: new Date().toISOString(), fields,
     moduleRecord: typeof moduleData !== "undefined" ? clone(moduleData[currentModule]) : null,
     company: typeof companyState !== "undefined" ? clone(companyState) : null };
+  if (currentModule === "production" && typeof getActiveProductionJob === "function") {
+    try { snapshot.productionJob = clone(getActiveProductionJob()); } catch (e) {}
+  }
+  return snapshot;
 }
 function encodeErpPdfSnapshot(snapshot) {
-  const bytes = new TextEncoder().encode(JSON.stringify(snapshot));
+  // Quotation attachments carry base64 images. If the snapshot is very large,
+  // strip attachment payloads (keep names/captions) so PDF metadata stays small
+  // and pdf-lib does not choke. Re-edit then restores the form without images.
+  let json = JSON.stringify(snapshot);
+  if (json.length > 900000 && snapshot.moduleRecord && Array.isArray(snapshot.moduleRecord.attachments)) {
+    const slim = JSON.parse(json);
+    slim.moduleRecord.attachments = slim.moduleRecord.attachments.map(a => ({ ...a, dataUrl: "" }));
+    json = JSON.stringify(slim);
+  }
+  const bytes = new TextEncoder().encode(json);
   let binary = ""; bytes.forEach(b => binary += String.fromCharCode(b));
   return "ERPEDIT1:" + btoa(binary);
 }
@@ -4541,19 +4560,28 @@ function downloadErpPdf(bytes, filename) {
   const a = document.createElement("a"); a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
-async function generateErpNativePdf() {
-  const target = document.getElementById("paper") || document.querySelector("main") || document.querySelector(".container");
+async function generateErpNativePdf(customName) {
+  const attachSheet = $("pQuoteAttachmentsPage");
+  const hasAttachments = !!(attachSheet && attachSheet.children.length);
+  // Attachments sheet is a sibling of #paper inside #paperViewport — target the
+  // viewport so annexure pages are included in the PDF/html2canvas capture.
+  const target = (hasAttachments && $("paperViewport")) || document.getElementById("paper") || document.querySelector("main") || document.querySelector(".container");
   if (!target) { showErpToast("Is page ka printable document nahi mila.", "warn"); return; }
   if ($("companyName") && typeof recordDocumentHistory === "function") recordDocumentHistory(currentModule);
   const printButtons = Array.from(document.querySelectorAll(".print-btn"));
   printButtons.forEach(b => { b.disabled = true; b.dataset.oldText = b.innerText; b.innerText = "PDF tayyar ho rahi hai…"; });
+  const paperEl = document.getElementById("paper");
+  const prevTransform = paperEl ? paperEl.style.transform : "";
+  const prevMarginBottom = paperEl ? paperEl.style.marginBottom : "";
+  if (paperEl) { paperEl.style.transform = "none"; paperEl.style.marginBottom = "0px"; }
   try {
     if (!navigator.onLine) throw new Error("OFFLINE_FALLBACK");
     const html2pdf = await loadErpHtml2Pdf();
     const PDFLib = await loadErpPdfLib();
     if (typeof writeStorageState === "function") writeStorageState(true);
     const snapshot = getErpEditableSnapshot();
-    const filenameBase = (document.title || currentModule).replace(/[\\/:*?"<>|]+/g, "-").trim() || currentModule;
+    const rawName = (customName || "").trim() || (document.title || currentModule);
+    const filenameBase = rawName.replace(/[\\/:*?"<>|]+/g, "-").trim() || currentModule;
     const worker = html2pdf().set({
       margin: [8, 8, 8, 8], filename: filenameBase + ".pdf",
       image: { type: "jpeg", quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
@@ -4574,6 +4602,7 @@ async function generateErpNativePdf() {
     showErpToast("Offline / Direct Print mode: opening browser Print / Save as PDF.", "info");
     setTimeout(() => window.print(), 120);
   } finally {
+    if (paperEl) { paperEl.style.transform = prevTransform; paperEl.style.marginBottom = prevMarginBottom; }
     printButtons.forEach(b => { b.disabled = false; b.innerText = b.dataset.oldText || "Print / Save PDF"; delete b.dataset.oldText; });
   }
 }
@@ -4585,7 +4614,25 @@ function applyErpPdfSnapshot(snapshot) {
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  if (snapshot.moduleRecord && typeof moduleData !== "undefined") moduleData[currentModule] = snapshot.moduleRecord;
+  if (snapshot.moduleRecord && typeof snapshot.moduleRecord === "object" && typeof moduleData !== "undefined" && moduleData[currentModule]) {
+    const safeRecord = JSON.parse(JSON.stringify(snapshot.moduleRecord));
+    if (currentModule !== "production" || safeRecord.items === undefined) {
+      // Keep existing keys if the snapshot is missing structural fields.
+      if (!Array.isArray(safeRecord.items) && Array.isArray(moduleData[currentModule].items)) delete safeRecord.items;
+      moduleData[currentModule] = Object.assign({}, moduleData[currentModule], safeRecord);
+    }
+  }
+  if (snapshot.productionJob && typeof snapshot.productionJob === "object" && currentModule === "production" && Array.isArray(managementData.productionJobs)) {
+    const idx = managementData.productionJobs.findIndex(j => j.id === snapshot.productionJob.id);
+    if (idx !== -1) {
+      const merged = Object.assign({}, managementData.productionJobs[idx], snapshot.productionJob);
+      if (!Array.isArray(merged.bom)) merged.bom = managementData.productionJobs[idx].bom || [];
+      managementData.productionJobs[idx] = merged;
+      managementData.activeProductionId = merged.id;
+      if (typeof syncProductionInputsFromState === "function") syncProductionInputsFromState();
+      if (typeof renderBomEditors === "function") renderBomEditors();
+    }
+  }
   if (snapshot.company && typeof companyState !== "undefined") {
     companyState = snapshot.company;
     if (typeof logoData !== "undefined") logoData = companyState.logoData || "";
@@ -4684,12 +4731,14 @@ function restorePendingErpPdf() {
     console.warn("Could not restore editable PDF:", error);
   }
 }
-// Replace browser print dialog with ERP-tagged PDF generation so future PDFs are verifiable.
+// Print/Save PDF buttons now open the preview modal first — user verifies the
+// full document (including quotation annexure pages), then chooses Print or
+// Save PDF and can type their own file name.
 document.addEventListener("click", event => {
   const button = event.target.closest && event.target.closest(".print-btn");
   if (!button) return;
   event.preventDefault(); event.stopImmediatePropagation();
-  generateErpNativePdf();
+  openPrintPreviewModal();
 }, true);
 
 function closePrintPreviewModal() {
@@ -4712,10 +4761,28 @@ function openPrintPreviewModal() {
 
   const clone = source.cloneNode(true);
   clone.removeAttribute("id");
+  clone.style.transform = "none";
+  clone.style.marginBottom = "0px";
   clone.querySelectorAll(".no-print, .no-print-mgmt, button, .preview-tools, #erpDupDocWarn").forEach(el => {
     if (el.closest(".paper") && el.tagName === "BUTTON") el.remove();
     else if (el.classList.contains("no-print") || el.classList.contains("no-print-mgmt") || el.classList.contains("preview-tools") || el.id === "erpDupDocWarn") el.remove();
   });
+
+  // Quotation annexure pages live outside #paper (sibling in #paperViewport).
+  // Clone them too so the preview shows EVERY page that will print.
+  const attachSheet = $("pQuoteAttachmentsPage");
+  let previewContent = clone;
+  if (attachSheet && attachSheet.children.length) {
+    const attachClone = attachSheet.cloneNode(true);
+    attachClone.removeAttribute("id");
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex;flex-direction:column;align-items:center;";
+    wrap.appendChild(clone);
+    wrap.appendChild(attachClone);
+    previewContent = wrap;
+  }
+
+  const defaultFileName = (document.title || "ERP-Document").replace(/[\\/:*?"<>|]+/g, "-").trim() || "ERP-Document";
 
   const modal = document.createElement("div");
   modal.id = "erpPrintPreviewModal";
@@ -4732,6 +4799,7 @@ function openPrintPreviewModal() {
           <button type="button" class="erp-pp-btn active" data-pp-zoom="1">100%</button>
           <button type="button" class="erp-pp-btn" data-pp-zoom="1.2">120%</button>
         </div>
+        <input type="text" id="erpPpFilename" value="${safeText(defaultFileName)}" title="PDF file name" style="width:190px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;">
         <button type="button" class="erp-pp-btn primary" id="erpPpBrowserPrint">🖨️ Print Now</button>
         <button type="button" class="erp-pp-btn success" id="erpPpDownloadPdf">📄 Save Editable PDF</button>
         <button type="button" class="erp-pp-btn danger" id="erpPpClose">✕ Close</button>
@@ -4744,7 +4812,7 @@ function openPrintPreviewModal() {
 
   document.body.appendChild(modal);
   const sheet = $("erpPpSheet");
-  sheet.appendChild(clone);
+  sheet.appendChild(previewContent);
 
   modal.querySelectorAll("[data-pp-zoom]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -4766,8 +4834,9 @@ function openPrintPreviewModal() {
     setTimeout(() => window.print(), 80);
   });
   $("erpPpDownloadPdf").addEventListener("click", () => {
+    const fileName = $("erpPpFilename") ? $("erpPpFilename").value : "";
     closePrintPreviewModal();
-    generateErpNativePdf();
+    generateErpNativePdf(fileName);
   });
 }
 

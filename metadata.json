@@ -1,8 +1,0 @@
-{
-  "name": "Enterprise Business Document ERP Suite",
-  "description": "15-Module Commercial Document, Inventory, Accounts, HR & Production ERP Suite with Live Progress Analytics, Offline Storage, and Editable PDF Workflow.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}
