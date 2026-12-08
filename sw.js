@@ -36,10 +36,16 @@ self.addEventListener("activate", event => {
   );
 });
 
+const PDF_CDN_URLS = [
+  "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"
+];
+
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  const isAllowedCdn = PDF_CDN_URLS.includes(url.href);
+  if (url.origin !== self.location.origin && !isAllowedCdn) return;
 
   event.respondWith(
     fetch(event.request)

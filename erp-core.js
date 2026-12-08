@@ -2160,6 +2160,18 @@ async function idbSet(key, value) {
   } catch (e) { return false; }
 }
 
+async function idbDelete(key) {
+  try {
+    const db = await openErpDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(APP_CONFIG.storeName, "readwrite");
+      const req = tx.objectStore(APP_CONFIG.storeName).delete(key);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) { return false; }
+}
+
 let erpSaveTimer = null;
 const erpSyncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("erp_suite_sync_v1") : null;
 const ERP_TAB_ID = "tab_" + Math.random().toString(36).slice(2, 10);
@@ -4454,8 +4466,33 @@ function renderExecutiveDashboard() {
   }
 }
 
+let erpRestoredFromPdf = false;
+let erpPendingRestorePromise = null;
+
 async function hydrateFromIndexedDb() {
+  if (erpPendingRestorePromise) {
+    try { await erpPendingRestorePromise; } catch (e) {}
+  }
   const idbData = await idbGet(APP_CONFIG.storageKey);
+  if (erpRestoredFromPdf) {
+    // Preserve the document just restored from an Editable PDF; only backfill
+    // missing directory/management data if needed, then persist the restored state.
+    if (idbData && typeof idbData === "object") {
+      if (!customers.length && Array.isArray(idbData.customers)) customers = idbData.customers;
+      if (!suppliers.length && Array.isArray(idbData.suppliers)) suppliers = idbData.suppliers;
+      if (idbData.managementData) {
+        if (!managementData.inventory.length && Array.isArray(idbData.managementData.inventory)) managementData.inventory = idbData.managementData.inventory;
+        if (!managementData.accounts.length && Array.isArray(idbData.managementData.accounts)) managementData.accounts = idbData.managementData.accounts;
+        if (!managementData.crmLeads.length && Array.isArray(idbData.managementData.crmLeads)) managementData.crmLeads = idbData.managementData.crmLeads;
+        if (!managementData.docHistory.length && Array.isArray(idbData.managementData.docHistory)) managementData.docHistory = idbData.managementData.docHistory;
+      }
+      if (typeof populateDropdowns === "function" && $("companyName")) populateDropdowns();
+      if (typeof renderDirectory === "function" && $("companyName")) renderDirectory();
+      if (typeof updateShellBadges === "function") updateShellBadges();
+    }
+    writeStorageState(true);
+    return;
+  }
   if (idbData && typeof idbData === "object") {
     const lsRaw = localStorage.getItem(APP_CONFIG.storageKey);
     let lsUpdated = 0;
@@ -4493,8 +4530,11 @@ function loadErpPdfLib() {
     s.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
     s.integrity = "sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI";
     s.crossOrigin = "anonymous";
-    s.onload = () => window.PDFLib ? resolve(window.PDFLib) : reject(new Error("PDF library load nahi hui."));
-    s.onerror = () => reject(new Error("PDF library load nahi ho saki. Internet connection check karein."));
+    s.onload = () => {
+      if (window.PDFLib) resolve(window.PDFLib);
+      else { erpPdfLibPromise = null; reject(new Error("PDF library load nahi hui.")); }
+    };
+    s.onerror = () => { erpPdfLibPromise = null; reject(new Error("PDF library load nahi ho saki. Internet connection check karein.")); };
     document.head.appendChild(s);
   });
   return erpPdfLibPromise;
@@ -4506,8 +4546,11 @@ function loadErpHtml2Pdf() {
     s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
     s.integrity = "sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc";
     s.crossOrigin = "anonymous";
-    s.onload = () => window.html2pdf ? resolve(window.html2pdf) : reject(new Error("PDF export library load nahi hui."));
-    s.onerror = () => reject(new Error("PDF export library load nahi ho saki. Internet connection check karein."));
+    s.onload = () => {
+      if (window.html2pdf) resolve(window.html2pdf);
+      else { erpHtml2PdfPromise = null; reject(new Error("PDF export library load nahi hui.")); }
+    };
+    s.onerror = () => { erpHtml2PdfPromise = null; reject(new Error("PDF export library load nahi ho saki. Internet connection check karein.")); };
     document.head.appendChild(s);
   });
   return erpHtml2PdfPromise;
@@ -4530,30 +4573,101 @@ function getErpEditableSnapshot() {
   }
   return snapshot;
 }
+function validateErpPdfSnapshot(data) {
+  if (!data || typeof data !== "object") return null;
+  if (data.schema !== ERP_PDF_SCHEMA || !ERP_MODULE_PAGES[data.module] || !Array.isArray(data.fields)) return null;
+  if (data.fields.length > 2500 || data.fields.some(f => !f || typeof f.id !== "string" || typeof f.value !== "string")) return null;
+  return data;
+}
+function encodeUtf8Base64(text) {
+  const bytes = new TextEncoder().encode(text);
+  const chunks = [];
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+  }
+  return btoa(chunks.join(""));
+}
 function encodeErpPdfSnapshot(snapshot) {
-  // Quotation attachments carry base64 images. If the snapshot is very large,
-  // strip attachment payloads (keep names/captions) so PDF metadata stays small
-  // and pdf-lib does not choke. Re-edit then restores the form without images.
+  // Keep Subject metadata compact so pdf-lib's decodeText() never hits V8 stack limits;
+  // full snapshots (with logos/stamps/attachments) are stored in the ErpSuiteSnapshot stream.
   let json = JSON.stringify(snapshot);
-  if (json.length > 900000 && snapshot.moduleRecord && Array.isArray(snapshot.moduleRecord.attachments)) {
+  if (json.length > 20000) {
     const slim = JSON.parse(json);
-    slim.moduleRecord.attachments = slim.moduleRecord.attachments.map(a => ({ ...a, dataUrl: "" }));
+    if (slim.moduleRecord && Array.isArray(slim.moduleRecord.attachments)) {
+      slim.moduleRecord.attachments = slim.moduleRecord.attachments.map(a => ({ ...a, dataUrl: "" }));
+    }
+    if (slim.company && typeof slim.company === "object") {
+      ["logoData", "stampData", "signatureData", "watermarkData"].forEach(k => {
+        if (slim.company[k]) slim.company[k] = "";
+      });
+    }
     json = JSON.stringify(slim);
   }
-  const bytes = new TextEncoder().encode(json);
-  let binary = ""; bytes.forEach(b => binary += String.fromCharCode(b));
-  return "ERPEDIT1:" + btoa(binary);
+  if (json.length > 20000) return "ERPEDIT1:CATALOG";
+  return "ERPEDIT1:" + encodeUtf8Base64(json);
 }
 function decodeErpPdfSnapshot(subject) {
   if (typeof subject !== "string" || !subject.startsWith("ERPEDIT1:")) return null;
+  const payload = subject.slice(9);
+  if (!payload || payload === "CATALOG") return null;
   try {
-    const binary = atob(subject.slice(9));
-    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    const binary = atob(payload);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     const data = JSON.parse(new TextDecoder().decode(bytes));
-    if (data.schema !== ERP_PDF_SCHEMA || !ERP_MODULE_PAGES[data.module] || !Array.isArray(data.fields)) return null;
-    if (data.fields.length > 2500 || data.fields.some(f => !f || typeof f.id !== "string" || typeof f.value !== "string")) return null;
-    return data;
+    return validateErpPdfSnapshot(data);
   } catch (_) { return null; }
+}
+function readPdfInfoStringSafe(doc, PDFLib, keyName) {
+  // pdf-lib v1.17.1's getSubject()/decodeText() uses String.fromCharCode(...bytes),
+  // which throws RangeError: Maximum call stack size exceeded on large strings.
+  try {
+    const info = typeof doc.getInfoDict === "function" ? doc.getInfoDict() : null;
+    if (!info) return "";
+    const raw = info.lookup(PDFLib.PDFName.of(keyName));
+    if (!raw) return "";
+    if (typeof raw.asBytes === "function") {
+      const bytes = raw.asBytes();
+      const parts = [];
+      if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+        for (let i = 2; i + 1 < bytes.length; i += 2) {
+          parts.push(String.fromCharCode((bytes[i] << 8) | bytes[i + 1]));
+        }
+      } else {
+        for (let i = 0; i < bytes.length; i++) parts.push(String.fromCharCode(bytes[i]));
+      }
+      return parts.join("");
+    }
+    if (typeof raw.decodeText === "function") return raw.decodeText();
+  } catch (_) {}
+  return "";
+}
+function extractErpPdfSnapshot(doc, PDFLib) {
+  const keywords = readPdfInfoStringSafe(doc, PDFLib, "Keywords") || (function() {
+    try { return doc.getKeywords() || ""; } catch (_) { return ""; }
+  })();
+  let snapshot = null;
+  // 1. Primary: compressed catalog stream (holds full snapshot including images & attachments)
+  try {
+    const rawStream = doc.catalog && doc.catalog.lookup(PDFLib.PDFName.of("ErpSuiteSnapshot"));
+    if (rawStream) {
+      let decodedBytes = null;
+      if (typeof PDFLib.decodePDFRawStream === "function") {
+        decodedBytes = PDFLib.decodePDFRawStream(rawStream).decode();
+      } else if (typeof rawStream.getContents === "function") {
+        decodedBytes = rawStream.getContents();
+      }
+      if (decodedBytes && decodedBytes.length) {
+        snapshot = validateErpPdfSnapshot(JSON.parse(new TextDecoder().decode(decodedBytes)));
+      }
+    }
+  } catch (_) {}
+  // 2. Fallback: Subject metadata (also recovers PDFs exported prior to the catalog stream fix)
+  if (!snapshot) {
+    const subject = readPdfInfoStringSafe(doc, PDFLib, "Subject");
+    snapshot = decodeErpPdfSnapshot(subject);
+  }
+  return { keywords, snapshot };
 }
 function downloadErpPdf(bytes, filename) {
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
@@ -4575,7 +4689,6 @@ async function generateErpNativePdf(customName) {
   const prevMarginBottom = paperEl ? paperEl.style.marginBottom : "";
   if (paperEl) { paperEl.style.transform = "none"; paperEl.style.marginBottom = "0px"; }
   try {
-    if (!navigator.onLine) throw new Error("OFFLINE_FALLBACK");
     const html2pdf = await loadErpHtml2Pdf();
     const PDFLib = await loadErpPdfLib();
     if (typeof writeStorageState === "function") writeStorageState(true);
@@ -4590,6 +4703,10 @@ async function generateErpNativePdf(customName) {
     const jsPdf = await worker.get("pdf");
     const raw = jsPdf.output("arraybuffer");
     const pdfDoc = await PDFLib.PDFDocument.load(raw);
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(snapshot));
+    const snapStream = pdfDoc.context.flateStream(jsonBytes);
+    const snapRef = pdfDoc.context.register(snapStream);
+    pdfDoc.catalog.set(PDFLib.PDFName.of("ErpSuiteSnapshot"), snapRef);
     pdfDoc.setTitle(filenameBase);
     pdfDoc.setSubject(encodeErpPdfSnapshot(snapshot));
     pdfDoc.setKeywords([ERP_PDF_SCHEMA, "ERP Suite Editable PDF", "module:" + currentModule]);
@@ -4607,13 +4724,14 @@ async function generateErpNativePdf(customName) {
   }
 }
 function applyErpPdfSnapshot(snapshot) {
-  snapshot.fields.forEach(field => {
-    const el = document.getElementById(field.id); if (!el) return;
-    if (field.type === "checkbox" || field.type === "radio") el.checked = !!field.checked;
-    else el.value = field.value;
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  if (snapshot.company && typeof companyState !== "undefined") {
+    companyState = Object.assign({}, companyState, snapshot.company);
+    if (typeof logoData !== "undefined") logoData = companyState.logoData || "";
+    if (typeof watermarkData !== "undefined") watermarkData = companyState.watermarkData || "";
+    if (typeof stampData !== "undefined") stampData = companyState.stampData || "";
+    if (typeof signatureData !== "undefined") signatureData = companyState.signatureData || "";
+    if (typeof applyCompanyStateToDom === "function") applyCompanyStateToDom();
+  }
   if (snapshot.moduleRecord && typeof snapshot.moduleRecord === "object" && typeof moduleData !== "undefined" && moduleData[currentModule]) {
     const safeRecord = JSON.parse(JSON.stringify(snapshot.moduleRecord));
     if (currentModule !== "production" || safeRecord.items === undefined) {
@@ -4623,30 +4741,41 @@ function applyErpPdfSnapshot(snapshot) {
     }
   }
   if (snapshot.productionJob && typeof snapshot.productionJob === "object" && currentModule === "production" && Array.isArray(managementData.productionJobs)) {
-    const idx = managementData.productionJobs.findIndex(j => j.id === snapshot.productionJob.id);
+    const jobCopy = JSON.parse(JSON.stringify(snapshot.productionJob));
+    const idx = managementData.productionJobs.findIndex(j => j.id === jobCopy.id);
     if (idx !== -1) {
-      const merged = Object.assign({}, managementData.productionJobs[idx], snapshot.productionJob);
+      const merged = Object.assign({}, managementData.productionJobs[idx], jobCopy);
       if (!Array.isArray(merged.bom)) merged.bom = managementData.productionJobs[idx].bom || [];
       managementData.productionJobs[idx] = merged;
-      managementData.activeProductionId = merged.id;
-      if (typeof syncProductionInputsFromState === "function") syncProductionInputsFromState();
-      if (typeof renderBomEditors === "function") renderBomEditors();
+    } else {
+      if (!Array.isArray(jobCopy.bom)) jobCopy.bom = [];
+      managementData.productionJobs.unshift(jobCopy);
     }
+    managementData.activeProductionId = jobCopy.id;
   }
-  if (snapshot.company && typeof companyState !== "undefined") {
-    companyState = snapshot.company;
-    if (typeof logoData !== "undefined") logoData = companyState.logoData || "";
-    if (typeof watermarkData !== "undefined") watermarkData = companyState.watermarkData || "";
-    if (typeof stampData !== "undefined") stampData = companyState.stampData || "";
-    if (typeof signatureData !== "undefined") signatureData = companyState.signatureData || "";
+  if (currentModule === "production") {
+    if (typeof syncProductionInputsFromState === "function") syncProductionInputsFromState();
+  } else if (typeof syncModuleInputsToState === "function" && document.getElementById("companyName")) {
+    syncModuleInputsToState();
   }
-  if (typeof syncModuleInputsToState === "function" && document.getElementById("companyName")) syncModuleInputsToState();
+  const skipFieldIds = new Set(["prodSelectJob", "erpPpFilename", "erpSearchInput", "directorySearch"]);
+  snapshot.fields.forEach(field => {
+    if (!field || !field.id || skipFieldIds.has(field.id)) return;
+    const el = document.getElementById(field.id); if (!el) return;
+    if (el.tagName === "SELECT" && el.getAttribute("onchange")) return;
+    if (field.type === "checkbox" || field.type === "radio") el.checked = !!field.checked;
+    else el.value = field.value;
+  });
+  if (typeof syncStateFromInputs === "function" && document.getElementById("companyName")) syncStateFromInputs();
+  if (typeof syncCompanyStateFromDom === "function" && document.getElementById("companyName")) syncCompanyStateFromDom();
+  if (currentModule === "production" && typeof renderBomEditors === "function") renderBomEditors();
+  if (currentModule === "quotation" && typeof renderQuotationAttachmentsEditor === "function") renderQuotationAttachmentsEditor();
   if (typeof renderItems === "function" && document.getElementById("companyName")) renderItems();
   if (typeof updatePreview === "function" && document.getElementById("companyName")) updatePreview();
   if (typeof renderInventory === "function" && currentModule === "inventory") renderInventory();
   if (typeof renderAccounts === "function" && currentModule === "accounts") renderAccounts();
   if (typeof renderCrm === "function" && currentModule === "crm") renderCrm();
-  if (typeof writeStorageState === "function") writeStorageState();
+  if (typeof writeStorageState === "function") writeStorageState(true);
 }
 function installPdfCorrectionTool() {
   // PDF correction is available only inside document modules, never on the dashboard.
@@ -4657,7 +4786,13 @@ function installPdfCorrectionTool() {
   launcher.id = "erpPdfCorrectorLauncher"; launcher.type = "button";
   launcher.textContent = "📄 Edit ERP PDF";
   launcher.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:9998;background:#174a83;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;box-shadow:0 5px 18px #0003;cursor:pointer";
-  launcher.addEventListener("click", () => { $("erpPdfCorrector").style.display = "block"; });
+  launcher.addEventListener("click", () => {
+    window.erpPendingPdfSnapshot = null;
+    if ($("pdfCorrectFile")) $("pdfCorrectFile").value = "";
+    if ($("pdfCorrectImport")) $("pdfCorrectImport").disabled = true;
+    if ($("pdfCorrectStatus")) $("pdfCorrectStatus").textContent = "Abhi koi file select nahi ki gayi.";
+    $("erpPdfCorrector").style.display = "block";
+  });
   document.body.appendChild(launcher);
   const modal = document.createElement("div"); modal.id = "erpPdfCorrector";
   modal.style.cssText = "display:none;position:fixed;inset:0;z-index:9999;background:#0f172acc;padding:18px;overflow:auto";
@@ -4680,12 +4815,11 @@ async function handlePdfCorrectionUpload(event) {
   window.erpPendingPdfSnapshot = null; button.disabled = true;
   if (!file) return;
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) { status.textContent = "Sirf PDF file upload karein."; event.target.value = ""; return; }
+  status.textContent = "PDF check ki ja rahi hai…";
   try {
     const PDFLib = await loadErpPdfLib();
     const doc = await PDFLib.PDFDocument.load(await file.arrayBuffer());
-    const keywords = doc.getKeywords() || [];
-    const subject = doc.getSubject();
-    const snapshot = decodeErpPdfSnapshot(subject);
+    const { keywords, snapshot } = extractErpPdfSnapshot(doc, PDFLib);
     if (!keywords.includes(ERP_PDF_SCHEMA) || !snapshot) throw new Error("Yeh PDF is ERP Suite se generate nahi hui. Sirf ERP ke Print / Save PDF button se banayi hui original PDF upload karein.");
     window.erpPendingPdfSnapshot = snapshot;
     status.textContent = `Verified ERP PDF ✓  Module: ${snapshot.module}  |  ${snapshot.fields.length} editable fields mil gaye. Open button dabayein.`;
@@ -4695,38 +4829,62 @@ async function handlePdfCorrectionUpload(event) {
     window.erpPendingPdfSnapshot = null;
   }
 }
-function importErpGeneratedPdf() {
+async function importErpGeneratedPdf() {
   const snapshot = window.erpPendingPdfSnapshot;
   if (!snapshot || !ERP_MODULE_PAGES[snapshot.module]) return;
-  // Automatically open the correct document module. The editable snapshot travels
-  // with this tab only; the PDF itself remains the permanent backup after resets.
+  // Automatically open the correct document module. Store in IndexedDB (handles large images)
+  // with sessionStorage fallback for cross-page handoff in this tab.
   if (snapshot.module !== currentModule) {
+    $("pdfCorrectStatus").textContent = `PDF ${snapshot.module} module ki hai. Uska editor khola ja raha hai…`;
+    let savedIdb = false;
+    let savedSession = false;
+    try {
+      savedIdb = await idbSet("erpSuitePendingEditablePdf", snapshot);
+    } catch (_) {}
     try {
       sessionStorage.setItem("erpSuitePendingEditablePdf", JSON.stringify(snapshot));
-      $("pdfCorrectStatus").textContent = `PDF ${snapshot.module} module ki hai. Uska editor khola ja raha hai…`;
-      location.href = ERP_MODULE_PAGES[snapshot.module] + "?editPdf=1";
-    } catch (error) {
-      $("pdfCorrectStatus").textContent = "Is tab mein PDF transfer nahi ho saki. Browser session storage allow karein aur dobara try karein.";
+      savedSession = true;
+    } catch (_) {}
+    if (!savedIdb && !savedSession) {
+      $("pdfCorrectStatus").textContent = "Is tab mein PDF transfer nahi ho saki. Browser storage allow karein aur dobara try karein.";
+      return;
     }
+    location.href = ERP_MODULE_PAGES[snapshot.module] + "?editPdf=1";
     return;
   }
+  erpRestoredFromPdf = true;
   applyErpPdfSnapshot(snapshot);
   window.erpPendingPdfSnapshot = null;
+  if ($("pdfCorrectFile")) $("pdfCorrectFile").value = "";
+  if ($("pdfCorrectImport")) $("pdfCorrectImport").disabled = true;
   $("pdfCorrectStatus").textContent = "Editable form restore ho gaya. Ab fields edit karein aur Print / Save PDF se nayi PDF download karein.";
   $("erpPdfCorrector").style.display = "none";
+  showErpToast("PDF se editable document restore ho gaya.", "success");
 }
-function restorePendingErpPdf() {
+async function restorePendingErpPdf() {
   try {
-    const raw = sessionStorage.getItem("erpSuitePendingEditablePdf");
-    if (!raw) return;
-    sessionStorage.removeItem("erpSuitePendingEditablePdf");
-    const snapshot = JSON.parse(raw);
-    if (!snapshot || snapshot.schema !== ERP_PDF_SCHEMA || snapshot.module !== currentModule || !Array.isArray(snapshot.fields)) return;
-    applyErpPdfSnapshot(snapshot);
+    let snapshot = null;
+    try {
+      const raw = sessionStorage.getItem("erpSuitePendingEditablePdf");
+      if (raw) {
+        sessionStorage.removeItem("erpSuitePendingEditablePdf");
+        snapshot = JSON.parse(raw);
+      }
+    } catch (_) {}
+    if (!snapshot) {
+      const idbSnap = await idbGet("erpSuitePendingEditablePdf");
+      if (idbSnap && typeof idbSnap === "object") snapshot = idbSnap;
+    }
+    await idbDelete("erpSuitePendingEditablePdf");
+    const valid = validateErpPdfSnapshot(snapshot);
+    if (!valid || valid.module !== currentModule) return;
+    erpRestoredFromPdf = true;
+    applyErpPdfSnapshot(valid);
     const status = $("pdfCorrectStatus");
     if (status) status.textContent = "PDF se editable document restore ho gaya. Ab edit karke Save PDF karein.";
     const modal = $("erpPdfCorrector");
     if (modal) modal.style.display = "none";
+    showErpToast("PDF se editable document restore ho gaya.", "success");
   } catch (error) {
     console.warn("Could not restore editable PDF:", error);
   }
@@ -4884,7 +5042,7 @@ function initPage() {
   injectEnterpriseShell();
   installPrintPreviewTool();
   installPdfCorrectionTool();
-  restorePendingErpPdf();
+  erpPendingRestorePromise = restorePendingErpPdf();
   registerPwaShell();
   hydrateFromIndexedDb();
 }
