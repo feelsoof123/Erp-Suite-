@@ -1761,7 +1761,7 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
 /* Clean A4 canvas for html2pdf / html2canvas PDF export */
 .erp-pdf-export-root {
   position: static !important;
-  width: 734px !important;
+  width: 710px !important;
   margin: 0 !important;
   padding: 0 !important;
   background: #ffffff !important;
@@ -1770,10 +1770,10 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
 .erp-pdf-export-paper,
 .erp-pdf-export-root .paper,
 .erp-pdf-export-root .attachment-sheet {
-  width: 734px !important;
-  min-width: 734px !important;
-  max-width: 734px !important;
-  min-height: 1010px !important;
+  width: 710px !important;
+  min-width: 710px !important;
+  max-width: 710px !important;
+  min-height: 1000px !important;
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
@@ -1784,6 +1784,20 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
   display: flex !important;
   flex-direction: column !important;
   justify-content: flex-start !important;
+}
+.erp-pdf-export-root .brand-group img {
+  max-width: 120px !important;
+  max-height: 70px !important;
+  object-fit: contain !important;
+}
+.erp-pdf-export-root .watermark > div {
+  font-size: 55px !important;
+  font-weight: 800 !important;
+  color: #999999 !important;
+  text-align: center !important;
+  overflow-wrap: anywhere !important;
+  max-width: 85% !important;
+  transform: rotate(-35deg) !important;
 }
 .erp-pdf-export-root .paper-content {
   height: auto !important;
