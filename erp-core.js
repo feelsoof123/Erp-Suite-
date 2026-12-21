@@ -112,7 +112,15 @@ function createDefaultManagementData() {
         ]
       }
     ],
-    activeProductionId: "job_1"
+    activeProductionId: "job_1",
+    hrEmployees: [
+      { id: "emp_1", empId: "EMP-001", name: "Muhammad Ali", designation: "Accountant", dept: "Accounts", doj: today, bankAc: "", basic: 45000, hra: 5000, conveyance: 3000, medical: 2000, special: 0, otRate: 350, leaveQuota: 2, status: "Active" },
+      { id: "emp_2", empId: "EMP-002", name: "Usman Tariq", designation: "Sales Executive", dept: "Sales", doj: today, bankAc: "", basic: 38000, hra: 4000, conveyance: 3000, medical: 1500, special: 2000, otRate: 300, leaveQuota: 2, status: "Active" },
+      { id: "emp_3", empId: "EMP-003", name: "Bilal Ahmed", designation: "Technician", dept: "Production", doj: today, bankAc: "", basic: 35000, hra: 3000, conveyance: 2500, medical: 1500, special: 0, otRate: 280, leaveQuota: 2, status: "Active" }
+    ],
+    hrLeaves: [],
+    purchaseHistory: [],
+    activityLog: []
   };
 }
 let managementData = createDefaultManagementData();
@@ -447,7 +455,7 @@ function renderQuotationAttachmentsPreview() {
   const cards = list.map((att, idx) => {
     const isImg = att.dataUrl && att.dataUrl.startsWith("data:image/");
     return `
-      <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#f8fafc;break-inside:avoid;page-break-inside:avoid;">
+      <div class="erp-att-card" style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#f8fafc;break-inside:avoid;page-break-inside:avoid;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
           <div style="font-size:12px;font-weight:700;color:#0f172a;">📎 ${idx + 1}. ${safeText(att.name || "Attachment")}</div>
           <span style="font-size:10px;color:#64748b;background:#e2e8f0;padding:2px 8px;border-radius:999px;">Annexure ${idx + 1}</span>
@@ -468,7 +476,7 @@ function renderQuotationAttachmentsPreview() {
           <div style="font-size:18px;font-weight:800;color:var(--primary);">${companyName}</div>
           <div style="font-size:11.5px;color:#64748b;margin-top:2px;">Prepared For: <strong>${clientName}</strong></div>
         </div>
-        <div style="text-align:right;">
+        <div style="text-align:right;flex-shrink:0;">
           <span style="background:var(--primary);color:#fff;font-size:12px;font-weight:800;letter-spacing:1.4px;padding:4px 12px;border-radius:4px;display:inline-block;">QUOTATION ANNEXURE</span>
           <div style="font-size:11px;color:#475569;margin-top:5px;">Ref Quote #: <strong>${quoteNo}</strong> ${quoteDate ? `| Date: <strong>${quoteDate}</strong>` : ""}</div>
         </div>
@@ -477,7 +485,7 @@ function renderQuotationAttachmentsPreview() {
         ${cards}
       </div>
     </div>
-    <div style="border-top:1px dashed #cbd5e1;padding-top:8px;margin-top:16px;display:flex;justify-content:space-between;font-size:10px;color:#64748b;">
+    <div class="erp-att-footer" style="border-top:1px dashed #cbd5e1;padding-top:10px;margin-top:auto;display:flex;justify-content:space-between;font-size:10px;color:#64748b;break-inside:avoid;page-break-inside:avoid;">
       <span>Attachment Page — Reference for Quotation ${quoteNo}</span>
       <span>Page 2 (Annexure)</span>
     </div>
@@ -1715,6 +1723,52 @@ function calcDocGrandTotal(m) {
   return Number(m.amount || 0);
 }
 
+function logErpActivity(title, detail, href, level = "info") {
+  if (!Array.isArray(managementData.activityLog)) managementData.activityLog = [];
+  managementData.activityLog.unshift({
+    id: "act_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+    title,
+    detail,
+    href: href || "index.html",
+    level,
+    time: new Date().toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" }),
+    date: getTodayIso(),
+    ts: Date.now()
+  });
+  if (managementData.activityLog.length > 60) managementData.activityLog.length = 60;
+}
+
+function buildCompactDocSnapshot(targetMod, m) {
+  try {
+    const clone = JSON.parse(JSON.stringify(m));
+    if (Array.isArray(clone.attachments)) {
+      clone.attachments = clone.attachments.map(att => {
+        if (att && typeof att.dataUrl === "string" && att.dataUrl.length > 180000) {
+          return Object.assign({}, att, { dataUrl: "", omittedLargeImage: true });
+        }
+        return att;
+      });
+    }
+    return clone;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getDocArchiveMeta(targetMod, m) {
+  const date = m.date || m.payDate || (m.month ? m.month + "-01" : getTodayIso());
+  const party = m.clientName || m.supplierName || m.empName || m.from || m.payee || m.dept || "";
+  const total = calcDocGrandTotal(m);
+  const status = m.status || (targetMod === "salary" ? "PROCESSED" : targetMod === "receipt" ? "RECEIVED" : "SAVED");
+  const itemsList = Array.isArray(m.items)
+    ? m.items.map(it => String(it.description || "").trim()).filter(Boolean)
+    : Array.isArray(m.staff)
+      ? m.staff.map(s => String(s.name || "").trim()).filter(Boolean)
+      : [];
+  const itemsSummary = itemsList.join(", ").slice(0, 240);
+  return { date, party, total, status, itemsCount: itemsList.length, itemsSummary };
+}
+
 function recordDocumentHistory(modName) {
   const targetMod = typeof modName === "string" ? modName : currentModule;
   const m = moduleData[targetMod];
@@ -1722,26 +1776,71 @@ function recordDocumentHistory(modName) {
   if (!Array.isArray(managementData.docHistory)) managementData.docHistory = [];
   const num = String(m.number).trim();
   if (!num) return;
-  const date = m.date || m.payDate || getTodayIso();
-  const party = m.clientName || m.supplierName || m.empName || m.from || m.payee || m.dept || "";
-  const total = calcDocGrandTotal(m);
-  const existing = managementData.docHistory.find(d => d.module === targetMod && d.number.toLowerCase() === num.toLowerCase());
+  const meta = getDocArchiveMeta(targetMod, m);
+  const snapshot = buildCompactDocSnapshot(targetMod, m);
+  const existing = managementData.docHistory.find(d => d.module === targetMod && String(d.number || "").toLowerCase() === num.toLowerCase());
+  const isNew = !existing;
   if (existing) {
-    existing.date = date;
-    existing.party = party;
-    existing.total = total;
+    existing.date = meta.date;
+    existing.party = meta.party;
+    existing.total = meta.total;
+    existing.status = meta.status;
+    existing.itemsCount = meta.itemsCount;
+    existing.itemsSummary = meta.itemsSummary;
+    if (snapshot) existing.snapshot = snapshot;
     existing.updatedAt = Date.now();
   } else {
     managementData.docHistory.unshift({
-      id: "doc_" + Date.now(),
+      id: "doc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
       module: targetMod,
       number: num,
-      date,
-      party,
-      total,
+      date: meta.date,
+      party: meta.party,
+      total: meta.total,
+      status: meta.status,
+      itemsCount: meta.itemsCount,
+      itemsSummary: meta.itemsSummary,
+      snapshot,
       updatedAt: Date.now()
     });
-    if (managementData.docHistory.length > 250) managementData.docHistory.length = 250;
+    if (managementData.docHistory.length > 300) managementData.docHistory.length = 300;
+  }
+
+  if (targetMod === "purchaseOrder" && Array.isArray(m.items)) {
+    if (!Array.isArray(managementData.purchaseHistory)) managementData.purchaseHistory = [];
+    m.items.forEach((item, idx) => {
+      const desc = String(item.description || "").trim();
+      if (!desc) return;
+      const calc = getItemCalculation(item);
+      const qty = Math.max(0, Number(calc.qty) || 0);
+      const unitCost = Math.max(0, Number(item.rate) || 0);
+      if (qty <= 0) return;
+      const key = `${num.toLowerCase()}__${idx}__${desc.toLowerCase()}`;
+      const existingPo = managementData.purchaseHistory.find(p => p.poKey === key);
+      const row = {
+        id: existingPo ? existingPo.id : ("pur_" + Date.now() + "_" + idx),
+        poKey: key,
+        date: meta.date,
+        poNumber: num,
+        supplierName: m.supplierName || "Supplier",
+        itemName: desc,
+        sku: "",
+        qty,
+        unit: item.unit || "Pcs",
+        unitCost,
+        totalCost: qty * unitCost,
+        warehouse: m.shipTo || "Main Warehouse",
+        notes: "From PO " + num
+      };
+      if (existingPo) Object.assign(existingPo, row);
+      else managementData.purchaseHistory.unshift(row);
+    });
+    if (managementData.purchaseHistory.length > 300) managementData.purchaseHistory.length = 300;
+  }
+
+  if (isNew) {
+    const href = (typeof ERP_MODULE_PAGES !== "undefined" && ERP_MODULE_PAGES[targetMod]) ? ERP_MODULE_PAGES[targetMod] : "index.html";
+    logErpActivity(`Saved ${num}`, `${meta.party || targetMod} • Rs. ${money(meta.total)}`, href, "success");
   }
   writeStorageState();
 }
@@ -2104,6 +2203,9 @@ function syncCompanyStateFromDom() {
 }
 
 function applyCompanyStateToDom() {
+  if (companyState.brandColor) {
+    document.documentElement.style.setProperty("--primary", companyState.brandColor);
+  }
   if (!$("companyName")) return;
   $("companyName").value = companyState.name || "";
   $("companyAddress").value = companyState.address || "";
@@ -2238,6 +2340,9 @@ function refreshActiveModuleUi() {
     if (currentModule === "inventory" && typeof window.renderInventory === "function") window.renderInventory();
     if (currentModule === "accounts" && typeof window.renderAccounts === "function") window.renderAccounts();
     if (currentModule === "crm" && typeof window.renderCrm === "function") window.renderCrm();
+    if (currentModule === "reports" && typeof window.renderReportsPage === "function") window.renderReportsPage();
+    if (currentModule === "archive" && typeof window.renderArchivePage === "function") window.renderArchivePage();
+    if (currentModule === "hr" && typeof window.renderHrPage === "function") window.renderHrPage();
   }
   if (typeof updateShellBadges === "function") updateShellBadges();
 }
@@ -2327,6 +2432,7 @@ function syncInvoiceStockOut() {
   });
 
   if (matched > 0) {
+    logErpActivity("Stock Out (Invoice)", `${inv.number || "Invoice"} • ${matched} item(s) deducted`, "inventory.html", "warn");
     saveData(true);
     updateShellBadges();
     showErpToast(`Stock deducted for ${matched} item(s)` + (skipped.length ? ` (${skipped.length} unmatched)` : ""), "success");
@@ -2378,6 +2484,24 @@ function syncPoStockIn() {
       updated++;
     }
     target.qty = (Number(target.qty) || 0) + inQty;
+    const unitCost = Math.max(0, Number(item.rate) || Number(target.costPrice) || 0);
+    if (unitCost > 0) target.costPrice = unitCost;
+    if (!Array.isArray(managementData.purchaseHistory)) managementData.purchaseHistory = [];
+    managementData.purchaseHistory.unshift({
+      id: "pur_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+      date: today,
+      poNumber: po.number || "PO",
+      supplierName: po.supplierName || "Supplier",
+      itemName: target.name,
+      sku: target.sku || "",
+      qty: inQty,
+      unit: target.unit || item.unit || "Pcs",
+      unitCost,
+      totalCost: inQty * unitCost,
+      warehouse: target.warehouse || "Main Warehouse",
+      notes: "Stocked in from PO"
+    });
+    if (managementData.purchaseHistory.length > 300) managementData.purchaseHistory.length = 300;
     logs.unshift({
       id: "log_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
       date: today,
@@ -2390,6 +2514,7 @@ function syncPoStockIn() {
   });
 
   if (updated + created > 0) {
+    logErpActivity("Stock In (PO)", `${po.number || "PO"} • ${updated + created} item(s) received`, "inventory.html", "success");
     saveData(true);
     updateShellBadges();
     showErpToast(`Stock updated: ${updated} existing, ${created} new item(s) added.`, "success");
@@ -2407,6 +2532,10 @@ function mergeManagementData(incoming) {
   if (Array.isArray(incoming.crmLeads)) managementData.crmLeads = incoming.crmLeads;
   if (Array.isArray(incoming.productionJobs)) managementData.productionJobs = incoming.productionJobs;
   if (typeof incoming.activeProductionId === "string") managementData.activeProductionId = incoming.activeProductionId;
+  if (Array.isArray(incoming.hrEmployees)) managementData.hrEmployees = incoming.hrEmployees;
+  if (Array.isArray(incoming.hrLeaves)) managementData.hrLeaves = incoming.hrLeaves;
+  if (Array.isArray(incoming.purchaseHistory)) managementData.purchaseHistory = incoming.purchaseHistory;
+  if (Array.isArray(incoming.activityLog)) managementData.activityLog = incoming.activityLog;
 }
 
 function applyParsedState(parsed) {
@@ -3864,6 +3993,9 @@ function restoreFromRecycleBin(rbId) {
   else if (entry.sourceType === "accounts") managementData.accounts.push(entry.data);
   else if (entry.sourceType === "crm") managementData.crmLeads.push(entry.data);
   else if (entry.sourceType === "production") managementData.productionJobs.push(entry.data);
+  else if (entry.sourceType === "docHistory") managementData.docHistory.unshift(entry.data);
+  else if (entry.sourceType === "hrEmployees") managementData.hrEmployees.push(entry.data);
+  else if (entry.sourceType === "hrLeaves") managementData.hrLeaves.push(entry.data);
   recycleBin.splice(idx, 1);
   writeStorageState();
   renderRecycleBinModal();
@@ -3887,21 +4019,71 @@ function emptyRecycleBin() {
 
 function getSystemAlerts() {
   const alerts = [];
+  const todayMs = Date.now();
   const lowItems = (managementData.inventory || []).filter(i => Number(i.qty || 0) <= Number(i.reorderLevel || 0));
-  lowItems.forEach(item => {
-    alerts.push({
-      level: "danger",
-      title: `Low Stock: ${item.name}`,
-      detail: `Remaining: ${item.qty} ${item.unit || ""} (Reorder level: ${item.reorderLevel})`,
-      href: "inventory.html"
+  if (lowItems.length) {
+    lowItems.slice(0, 6).forEach(item => {
+      alerts.push({
+        level: "danger",
+        tag: "Reorder Soon",
+        title: `Low Stock: ${item.name}`,
+        detail: `Remaining: ${item.qty} ${item.unit || ""} (Min: ${item.reorderLevel})`,
+        href: "inventory.html#reorder"
+      });
     });
-  });
-  if (moduleData.invoice && moduleData.invoice.status && moduleData.invoice.status !== "PAID") {
+  }
+  const unpaidArchived = (managementData.docHistory || []).filter(d => d.module === "invoice" && d.status && d.status !== "PAID");
+  if (unpaidArchived.length) {
+    unpaidArchived.slice(0, 4).forEach(inv => {
+      const days = inv.date ? Math.floor((todayMs - new Date(inv.date).getTime()) / 86400000) : 0;
+      alerts.push({
+        level: days > 7 ? "danger" : "warn",
+        tag: days > 7 ? `>${days}d Overdue` : (inv.status || "Unpaid"),
+        title: `Invoice ${inv.number || ""} (${inv.status || "UNPAID"})`,
+        detail: `${inv.party || "Customer"} • Rs. ${money(inv.total || 0)}`,
+        href: `invoice.html?archiveId=${encodeURIComponent(inv.id)}`
+      });
+    });
+  } else if (moduleData.invoice && moduleData.invoice.status && moduleData.invoice.status !== "PAID") {
+    alerts.push({
+      level: "warn",
+      tag: moduleData.invoice.status,
+      title: `Active Invoice ${moduleData.invoice.number || ""} is ${moduleData.invoice.status}`,
+      detail: `Client: ${moduleData.invoice.clientName || "Customer"} • Rs. ${money(calcDocGrandTotal(moduleData.invoice))}`,
+      href: "invoice.html"
+    });
+  }
+  const pendingPos = (managementData.docHistory || []).filter(d => d.module === "purchaseOrder");
+  if (pendingPos.length) {
     alerts.push({
       level: "info",
-      title: `Active Invoice ${moduleData.invoice.number || ""} is ${moduleData.invoice.status}`,
-      detail: `Client: ${moduleData.invoice.clientName || "Customer"}`,
-      href: "invoice.html"
+      tag: "Awaiting Review",
+      title: `${pendingPos.length} Purchase Order${pendingPos.length > 1 ? "s" : ""} Recorded`,
+      detail: `Latest: ${pendingPos[0].number || "PO"} (${pendingPos[0].party || "Supplier"})`,
+      href: "purchase-order.html"
+    });
+  }
+  const pendingLeaves = (managementData.hrLeaves || []).filter(l => l.status === "Pending");
+  if (pendingLeaves.length) {
+    alerts.push({
+      level: "warn",
+      tag: "HR Action",
+      title: `${pendingLeaves.length} Pending Leave Request${pendingLeaves.length > 1 ? "s" : ""}`,
+      detail: `${pendingLeaves[0].empName || "Staff"} • ${pendingLeaves[0].type || "Leave"}`,
+      href: "hr.html"
+    });
+  }
+  const attStaff = (moduleData.attendance && Array.isArray(moduleData.attendance.staff)) ? moduleData.attendance.staff : [];
+  if (attStaff.length) {
+    const workDays = Math.max(1, Number(moduleData.attendance.workDays || 26));
+    const totalPresent = attStaff.reduce((s, r) => s + (Number(r.present) || 0), 0);
+    const pct = Math.min(100, Math.round((totalPresent / (attStaff.length * workDays)) * 100));
+    alerts.push({
+      level: pct >= 85 ? "success" : "warn",
+      tag: pct >= 85 ? "On Track" : "Review",
+      title: `Attendance Rate: ${pct}%`,
+      detail: `${attStaff.length} staff tracked in ${moduleData.attendance.month || "current sheet"}`,
+      href: "attendance-sheet.html"
     });
   }
   return alerts;
@@ -4022,8 +4204,20 @@ function runGlobalSearch(q) {
       items.push({ type: "Production", title: `${j.jobNumber} — ${j.productName}`, href: "production.html" });
     }
   });
+  (managementData.docHistory || []).forEach(d => {
+    const hay = `${d.number || ""} ${d.party || ""} ${d.module || ""} ${d.itemsSummary || ""} ${d.date || ""}`.toLowerCase();
+    if (!term || hay.includes(term)) {
+      const targetHref = ERP_MODULE_PAGES[d.module] ? `${ERP_MODULE_PAGES[d.module]}?archiveId=${encodeURIComponent(d.id)}` : "archive.html";
+      items.push({ type: "Archive", title: `${d.number || d.module} — ${d.party || "Saved"} (${d.date || ""})`, href: targetHref });
+    }
+  });
+  (managementData.hrEmployees || []).forEach(emp => {
+    if (!term || `${emp.empId || ""} ${emp.name || ""} ${emp.designation || ""} ${emp.dept || ""}`.toLowerCase().includes(term)) {
+      items.push({ type: "HR Staff", title: `${emp.name} (${emp.empId || "Staff"}) — ${emp.designation || emp.dept || ""}`, href: "hr.html" });
+    }
+  });
 
-  box.innerHTML = items.slice(0, 20).map(it => `
+  box.innerHTML = items.slice(0, 24).map(it => `
     <a class="erp-search-item" href="${it.href}">
       <div><strong style="font-size:13px;">${safeText(it.title)}</strong></div>
       <span style="font-size:11px;font-weight:700;color:#174a83;background:#eff6ff;padding:3px 8px;border-radius:999px;">${safeText(it.type)}</span>
@@ -4031,147 +4225,182 @@ function runGlobalSearch(q) {
   `).join("") || `<p style="color:#64748b;text-align:center;padding:16px 0;">No matching records found.</p>`;
 }
 
+function openErpSettingsModal() {
+  const modal = $("erpSettingsModal");
+  if (!modal) return;
+  if ($("setCompName")) $("setCompName").value = companyState.name || "";
+  if ($("setCompAddress")) $("setCompAddress").value = companyState.address || "";
+  if ($("setCompPhone")) $("setCompPhone").value = companyState.phone || "";
+  if ($("setCompEmail")) $("setCompEmail").value = companyState.email || "";
+  if ($("setCompWebsite")) $("setCompWebsite").value = companyState.website || "";
+  if ($("setBrandColor")) $("setBrandColor").value = companyState.brandColor || "#174a83";
+  modal.classList.add("open");
+}
+
+function saveErpSettingsFromModal() {
+  companyState.name = ($("setCompName") ? $("setCompName").value : "").trim();
+  companyState.address = ($("setCompAddress") ? $("setCompAddress").value : "").trim();
+  companyState.phone = ($("setCompPhone") ? $("setCompPhone").value : "").trim();
+  companyState.email = ($("setCompEmail") ? $("setCompEmail").value : "").trim();
+  companyState.website = ($("setCompWebsite") ? $("setCompWebsite").value : "").trim();
+  companyState.brandColor = ($("setBrandColor") ? $("setBrandColor").value : "") || "#174a83";
+  document.documentElement.style.setProperty("--primary", companyState.brandColor);
+  if ($("companyName")) applyCompanyStateToDom();
+  writeStorageState(true);
+  refreshActiveModuleUi();
+  if ($("erpSettingsModal")) $("erpSettingsModal").classList.remove("open");
+  showErpToast("Company settings & theme color saved.", "success");
+}
+
 function injectEnterpriseShell() {
   if ($("erpSidebar")) return;
+  const isHubPage = ["dashboard", "reports", "archive", "hr"].includes(currentModule);
+  if (isHubPage) document.body.classList.add("erp-persistent-sidebar");
+
   const header = document.querySelector("header.app-header");
-  if (!header) return;
+  if (header) {
+    const brand = header.querySelector(".brand-title");
+    if (brand) {
+      const menuBtn = document.createElement("button");
+      menuBtn.type = "button";
+      menuBtn.className = "erp-shell-btn erp-menu-toggle";
+      menuBtn.innerHTML = "☰ Modules";
+      menuBtn.onclick = () => {
+        $("erpSidebar").classList.add("open");
+        $("erpSidebarBackdrop").classList.add("open");
+      };
+      brand.prepend(menuBtn);
+    }
 
-  const brand = header.querySelector(".brand-title");
-  if (brand) {
-    const menuBtn = document.createElement("button");
-    menuBtn.type = "button";
-    menuBtn.className = "erp-shell-btn";
-    menuBtn.innerHTML = "☰ Modules";
-    menuBtn.onclick = () => {
-      $("erpSidebar").classList.add("open");
-      $("erpSidebarBackdrop").classList.add("open");
-    };
-    brand.prepend(menuBtn);
-  }
+    const rightBar = header.children[1];
+    if (rightBar) {
+      const netPill = document.createElement("span");
+      netPill.id = "erpNetPill";
+      netPill.className = "erp-net-pill" + (navigator.onLine ? "" : " offline");
+      netPill.textContent = navigator.onLine ? "🟢 Online" : "🟠 Offline";
 
-  const rightBar = header.children[1];
-  if (rightBar) {
-    const netPill = document.createElement("span");
-    netPill.id = "erpNetPill";
-    netPill.className = "erp-net-pill" + (navigator.onLine ? "" : " offline");
-    netPill.textContent = navigator.onLine ? "🟢 Online" : "🟠 Offline";
+      const searchBtn = document.createElement("button");
+      searchBtn.type = "button";
+      searchBtn.className = "erp-shell-btn";
+      searchBtn.innerHTML = "🔍 Search";
+      searchBtn.title = "Global Search (Ctrl+K)";
+      searchBtn.onclick = () => {
+        $("erpSearchModal").classList.add("open");
+        $("erpSearchInput").focus();
+        runGlobalSearch($("erpSearchInput").value);
+      };
 
-    const searchBtn = document.createElement("button");
-    searchBtn.type = "button";
-    searchBtn.className = "erp-shell-btn";
-    searchBtn.innerHTML = "🔍 Search";
-    searchBtn.title = "Global Search (Ctrl+K)";
-    searchBtn.onclick = () => {
-      $("erpSearchModal").classList.add("open");
-      $("erpSearchInput").focus();
-      runGlobalSearch($("erpSearchInput").value);
-    };
+      const alertBtn = document.createElement("button");
+      alertBtn.type = "button";
+      alertBtn.className = "erp-shell-btn";
+      alertBtn.innerHTML = `🔔 <span class="erp-badge-count hidden" id="erpAlertCount">0</span>`;
+      alertBtn.title = "System Notifications";
+      alertBtn.onclick = () => {
+        renderAlertsModal();
+        $("erpAlertsModal").classList.add("open");
+      };
 
-    const alertBtn = document.createElement("button");
-    alertBtn.type = "button";
-    alertBtn.className = "erp-shell-btn";
-    alertBtn.innerHTML = `🔔 <span class="erp-badge-count hidden" id="erpAlertCount">0</span>`;
-    alertBtn.title = "System Notifications";
-    alertBtn.onclick = () => {
-      renderAlertsModal();
-      $("erpAlertsModal").classList.add("open");
-    };
+      const rbBtn = document.createElement("button");
+      rbBtn.type = "button";
+      rbBtn.className = "erp-shell-btn";
+      rbBtn.innerHTML = `🗑️ <span class="erp-badge-count hidden" id="erpRecycleCount">0</span>`;
+      rbBtn.title = "Recycle Bin";
+      rbBtn.onclick = () => {
+        renderRecycleBinModal();
+        $("erpRecycleModal").classList.add("open");
+      };
 
-    const rbBtn = document.createElement("button");
-    rbBtn.type = "button";
-    rbBtn.className = "erp-shell-btn";
-    rbBtn.innerHTML = `🗑️ <span class="erp-badge-count hidden" id="erpRecycleCount">0</span>`;
-    rbBtn.title = "Recycle Bin";
-    rbBtn.onclick = () => {
-      renderRecycleBinModal();
-      $("erpRecycleModal").classList.add("open");
-    };
-
-    const installBtn = document.createElement("button");
-    installBtn.type = "button";
-    installBtn.id = "erpInstallBtn";
-    installBtn.className = "erp-shell-btn erp-install-btn";
-    installBtn.innerHTML = erpAppInstalled ? "✓ App Installed" : "📲 Install App";
-    installBtn.disabled = erpAppInstalled;
-    installBtn.onclick = async () => {
-      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
-        erpAppInstalled = true;
-        installBtn.textContent = "✓ App Installed";
-        installBtn.disabled = true;
-        return;
-      }
-      if (!window.isSecureContext || !(location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-        alert("Install App chalane ke liye ERP Suite ko HTTPS website par kholen. ZIP file ko extract karke index.html par double-click karne se browser app install nahi kar sakta. GitHub Pages ya kisi HTTPS hosting par publish karein.");
-        return;
-      }
-      if (!deferredInstallPrompt) {
-        const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-        const isChromium = /Chrome|Edg|Brave/i.test(navigator.userAgent);
-        const steps = isAppleMobile
-          ? "Safari mein Share button dabayein, phir 'Add to Home Screen' chunein."
-          : isChromium
-            ? "Chrome/Edge ke address bar ke paas Install icon dekhein, ya menu (⋮) > 'Install ERP Suite' / 'Install app' chunein. Agar option nahi hai to page reload karein aur Service Worker/manifest errors check karein."
-            : "Chrome ya Edge ke latest version mein HTTPS website kholen, phir browser menu mein 'Install app' chunein.";
-        alert("Browser ne abhi native install prompt available nahi kiya.\n\n" + steps);
-        return;
-      }
-      const promptEvent = deferredInstallPrompt;
-      deferredInstallPrompt = null;
-      try {
-        await promptEvent.prompt();
-        const choice = await promptEvent.userChoice;
-        if (choice && choice.outcome === "accepted") {
+      const installBtn = document.createElement("button");
+      installBtn.type = "button";
+      installBtn.id = "erpInstallBtn";
+      installBtn.className = "erp-shell-btn erp-install-btn";
+      installBtn.innerHTML = erpAppInstalled ? "✓ App Installed" : "📲 Install App";
+      installBtn.disabled = erpAppInstalled;
+      installBtn.onclick = async () => {
+        if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+          erpAppInstalled = true;
           installBtn.textContent = "✓ App Installed";
           installBtn.disabled = true;
-        } else {
-          installBtn.textContent = "📲 Install App";
+          return;
         }
-      } catch (error) {
-        console.error("ERP install prompt failed:", error);
-        alert("Install prompt open nahi ho saka. Browser menu (⋮) > Install app try karein. Agar option nahi hai to HTTPS, manifest aur Service Worker status check karein.");
-      }
-    };
+        if (!window.isSecureContext || !(location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+          alert("Install App chalane ke liye ERP Suite ko HTTPS website par kholen. ZIP file ko extract karke index.html par double-click karne se browser app install nahi kar sakta. GitHub Pages ya kisi HTTPS hosting par publish karein.");
+          return;
+        }
+        if (!deferredInstallPrompt) {
+          const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+          const isChromium = /Chrome|Edg|Brave/i.test(navigator.userAgent);
+          const steps = isAppleMobile
+            ? "Safari mein Share button dabayein, phir 'Add to Home Screen' chunein."
+            : isChromium
+              ? "Chrome/Edge ke address bar ke paas Install icon dekhein, ya menu (⋮) > 'Install ERP Suite' / 'Install app' chunein. Agar option nahi hai to page reload karein aur Service Worker/manifest errors check karein."
+              : "Chrome ya Edge ke latest version mein HTTPS website kholen, phir browser menu mein 'Install app' chunein.";
+          alert("Browser ne abhi native install prompt available nahi kiya.\n\n" + steps);
+          return;
+        }
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        try {
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice && choice.outcome === "accepted") {
+            installBtn.textContent = "✓ App Installed";
+            installBtn.disabled = true;
+          } else {
+            installBtn.textContent = "📲 Install App";
+          }
+        } catch (error) {
+          console.error("ERP install prompt failed:", error);
+          alert("Install prompt open nahi ho saka. Browser menu (⋮) > Install app try karein.");
+        }
+      };
 
-    rightBar.prepend(installBtn);
-    rightBar.prepend(rbBtn);
-    rightBar.prepend(alertBtn);
-    rightBar.prepend(searchBtn);
-    rightBar.prepend(netPill);
+      rightBar.prepend(installBtn);
+      rightBar.prepend(rbBtn);
+      rightBar.prepend(alertBtn);
+      rightBar.prepend(searchBtn);
+      rightBar.prepend(netPill);
+    }
   }
 
   const navGroups = [
     {
-      label: "Overview",
-      links: [["index.html", "🏠", "Executive Dashboard", "dashboard"]]
+      label: "Main Workspace",
+      links: [
+        ["index.html", "🏠", "Dashboard", "dashboard"],
+        ["reports.html", "📈", "Business Analytics", "reports"],
+        ["archive.html", "🗄️", "Document Archive", "archive"]
+      ]
     },
     {
       label: "Business Documents",
       links: [
-        ["quotation.html", "📄", "Quotation Maker", "quotation"],
+        ["quotation.html", "📄", "Quotation", "quotation"],
         ["invoice.html", "🧾", "Tax Invoice", "invoice"],
         ["proforma-invoice.html", "📋", "Proforma Invoice", "proformaInvoice"],
         ["purchase-order.html", "📦", "Purchase Order", "purchaseOrder"],
-        ["delivery-challan.html", "🚚", "Delivery Challan", "deliveryChallan"]
+        ["delivery-challan.html", "🚚", "Delivery Challan", "deliveryChallan"],
+        ["fbr-invoice.html", "🏛️", "FBR Invoice", "fbr"]
       ]
     },
     {
-      label: "Business Management",
+      label: "Operations & CRM",
       links: [
-        ["inventory.html", "📊", "Inventory & Stock", "inventory"],
-        ["accounts.html", "💰", "Accounts & Payments", "accounts"],
-        ["fbr-invoice.html", "🇵🇰", "FBR Digital Invoice", "fbr"],
-        ["crm.html", "👥", "CRM Pipeline", "crm"],
-        ["production.html", "🏭", "Production & Job Card", "production"]
+        ["inventory.html", "📊", "Inventory", "inventory"],
+        ["production.html", "🏭", "Production", "production"],
+        ["crm.html", "👥", "CRM", "crm"],
+        ["accounts.html", "💰", "Accounts", "accounts"]
       ]
     },
     {
       label: "HR & Finance",
       links: [
+        ["hr.html", "🧑‍💼", "HR Management", "hr"],
         ["salary-slip.html", "👨‍💼", "Salary Slip", "salary"],
-        ["expense-voucher.html", "🧾", "Expense Voucher", "expense"],
-        ["cash-receipt.html", "💵", "Cash Receipt / Raseed", "receipt"],
-        ["cheque-print.html", "🏦", "Cheque Printing", "cheque"],
-        ["attendance-sheet.html", "📅", "Attendance Sheet", "attendance"]
+        ["attendance-sheet.html", "📅", "Attendance", "attendance"],
+        ["expense-voucher.html", "🧾", "Expenses", "expense"],
+        ["cash-receipt.html", "💵", "Cash Receipt", "receipt"],
+        ["cheque-print.html", "🏦", "Cheque Printing", "cheque"]
       ]
     }
   ];
@@ -4186,20 +4415,47 @@ function injectEnterpriseShell() {
 
   const sidebar = document.createElement("aside");
   sidebar.id = "erpSidebar";
-  sidebar.className = "erp-sidebar";
+  sidebar.className = "erp-sidebar" + (isHubPage ? " persistent" : "");
   sidebar.innerHTML = `
     <div class="erp-sidebar-head">
-      <strong>🏢 ERP Suite (15 Modules)</strong>
-      <button type="button" class="erp-modal-close" id="erpCloseSidebarBtn">✕</button>
-    </div>
-    ${navGroups.map(g => `
-      <div class="erp-sidebar-group">
-        <div class="erp-sidebar-label">${g.label}</div>
-        ${g.links.map(([href, icon, title, mod]) => `
-          <a href="${href}" class="${currentModule === mod ? "active" : ""}"><span>${icon}</span><span>${title}</span></a>
-        `).join("")}
+      <div class="erp-sb-brand">
+        <div class="erp-sb-logo">📊</div>
+        <div>
+          <strong>ERP Suite</strong>
+          <span>15-in-1 Business ERP <em class="erp-ver-pill">v2.4</em></span>
+        </div>
       </div>
-    `).join("")}
+      <button type="button" class="erp-modal-close erp-sb-close-btn" id="erpCloseSidebarBtn">✕</button>
+    </div>
+    <div class="erp-sidebar-scroll">
+      ${navGroups.map(g => `
+        <div class="erp-sidebar-group">
+          <div class="erp-sidebar-label">${g.label}</div>
+          ${g.links.map(([href, icon, title, mod]) => `
+            <a href="${href}" class="${currentModule === mod ? "active" : ""}"><span>${icon}</span><span>${title}</span></a>
+          `).join("")}
+        </div>
+      `).join("")}
+      <div class="erp-sidebar-group">
+        <div class="erp-sidebar-label">System</div>
+        <button type="button" class="erp-sb-action" id="erpSidebarSettingsBtn"><span>⚙️</span><span>Settings & Branding</span></button>
+        <button type="button" class="erp-sb-action" id="erpSidebarEditPdfBtn"><span>📄</span><span>Edit ERP PDF</span></button>
+        <button type="button" class="erp-sb-action" id="erpSidebarBackupBtn"><span>💾</span><span>Export Backup</span></button>
+        <label class="erp-sb-action" style="cursor:pointer;">
+          <span>⬆️</span><span>Restore Backup</span>
+          <input type="file" accept=".json,application/json" style="display:none;" onchange="importErpBackupJson(this)">
+        </label>
+      </div>
+    </div>
+    <div class="erp-sidebar-footer">
+      <div class="erp-safety-card">
+        <span class="erp-safety-shield">🛡️</span>
+        <div>
+          <strong>Your Data is Safe!</strong>
+          <small>● Auto-saved locally</small>
+        </div>
+      </div>
+    </div>
   `;
 
   const modals = document.createElement("div");
@@ -4207,11 +4463,11 @@ function injectEnterpriseShell() {
     <div class="erp-modal-overlay" id="erpSearchModal">
       <div class="erp-modal-box">
         <div class="erp-modal-header">
-          <h3>🔍 Global Search (Invoices, Quotes, Customers, Stock)</h3>
+          <h3>🔍 Global Search (Archive, Invoices, Customers, Stock, Staff)</h3>
           <button type="button" class="erp-modal-close" onclick="document.getElementById('erpSearchModal').classList.remove('open')">✕</button>
         </div>
         <div class="erp-modal-body">
-          <input type="text" id="erpSearchInput" placeholder="Type customer, invoice #, product, SKU, lead..." style="margin-bottom:12px;">
+          <input type="text" id="erpSearchInput" placeholder="Search invoice #, quotation, customer, SKU, item, employee..." style="margin-bottom:12px;">
           <div id="erpSearchResults"></div>
         </div>
       </div>
@@ -4219,7 +4475,7 @@ function injectEnterpriseShell() {
     <div class="erp-modal-overlay" id="erpAlertsModal">
       <div class="erp-modal-box">
         <div class="erp-modal-header">
-          <h3>🔔 System Alerts</h3>
+          <h3>🔔 Smart Alerts</h3>
           <button type="button" class="erp-modal-close" onclick="document.getElementById('erpAlertsModal').classList.remove('open')">✕</button>
         </div>
         <div class="erp-modal-body" id="erpAlertsBody"></div>
@@ -4234,6 +4490,32 @@ function injectEnterpriseShell() {
         <div class="erp-modal-body" id="erpRecycleBody"></div>
       </div>
     </div>
+    <div class="erp-modal-overlay" id="erpSettingsModal">
+      <div class="erp-modal-box">
+        <div class="erp-modal-header">
+          <h3>⚙️ Company Settings &amp; ERP Theme</h3>
+          <button type="button" class="erp-modal-close" onclick="document.getElementById('erpSettingsModal').classList.remove('open')">✕</button>
+        </div>
+        <div class="erp-modal-body">
+          <label>Company / Business Name</label>
+          <input type="text" id="setCompName" placeholder="e.g. Al-Noor Traders">
+          <label>Address</label>
+          <textarea id="setCompAddress" rows="2" placeholder="Street, City, Pakistan"></textarea>
+          <div style="display:flex;gap:10px;">
+            <div style="flex:1;"><label>Phone</label><input type="text" id="setCompPhone" placeholder="+92 300 ..."></div>
+            <div style="flex:1;"><label>Email</label><input type="text" id="setCompEmail" placeholder="info@company.com"></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-end;">
+            <div style="flex:1;"><label>Website</label><input type="text" id="setCompWebsite" placeholder="www.company.com"></div>
+            <div style="width:130px;"><label>Brand Color</label><input type="color" id="setBrandColor" value="#174a83"></div>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
+            <button type="button" class="btn-secondary" style="width:auto;margin:0;" onclick="document.getElementById('erpSettingsModal').classList.remove('open')">Cancel</button>
+            <button type="button" style="width:auto;margin:0;" id="erpSaveSettingsBtn">Save Settings</button>
+          </div>
+        </div>
+      </div>
+    </div>
   `;
 
   document.body.appendChild(backdrop);
@@ -4244,6 +4526,26 @@ function injectEnterpriseShell() {
     sidebar.classList.remove("open");
     backdrop.classList.remove("open");
   };
+  if ($("erpSidebarSettingsBtn")) {
+    $("erpSidebarSettingsBtn").onclick = () => {
+      sidebar.classList.remove("open");
+      backdrop.classList.remove("open");
+      openErpSettingsModal();
+    };
+  }
+  if ($("erpSidebarEditPdfBtn")) {
+    $("erpSidebarEditPdfBtn").onclick = () => {
+      sidebar.classList.remove("open");
+      backdrop.classList.remove("open");
+      if (typeof openPdfCorrectionModal === "function") openPdfCorrectionModal();
+    };
+  }
+  if ($("erpSidebarBackupBtn")) {
+    $("erpSidebarBackupBtn").onclick = exportErpBackupJson;
+  }
+  if ($("erpSaveSettingsBtn")) {
+    $("erpSaveSettingsBtn").onclick = saveErpSettingsFromModal;
+  }
   $("erpSearchInput").addEventListener("input", e => runGlobalSearch(e.target.value));
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -4253,7 +4555,7 @@ function injectEnterpriseShell() {
       runGlobalSearch($("erpSearchInput").value);
     }
     if (e.key === "Escape") {
-      ["erpSearchModal", "erpAlertsModal", "erpRecycleModal"].forEach(id => $(id) && $(id).classList.remove("open"));
+      ["erpSearchModal", "erpAlertsModal", "erpRecycleModal", "erpSettingsModal"].forEach(id => $(id) && $(id).classList.remove("open"));
       sidebar.classList.remove("open");
       backdrop.classList.remove("open");
     }
@@ -4326,143 +4628,535 @@ function importErpBackupJson(input) {
   reader.readAsText(file);
 }
 
-function renderExecutiveDashboard() {
-  const grid = $("execKpiGrid");
-  if (!grid) return;
-  const today = getTodayIso();
-  const monthPrefix = today.slice(0, 7);
-  if ($("execKpiMonth")) {
-    const [yr, mo] = monthPrefix.split("-");
-    const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(mo) - 1] || mo;
-    $("execKpiMonth").textContent = `${mn} ${yr}`;
-  }
-  if ($("dashCompanyLabel") && companyState && companyState.name) {
-    $("dashCompanyLabel").textContent = `${companyState.name} · Offline-First ERP Suite`;
-  }
-  if ($("dashStorageHealth")) {
-    const lsSizeKb = Math.round((localStorage.getItem(APP_CONFIG.storageKey) || "").length / 1024);
-    $("dashStorageHealth").textContent = `Local + IndexedDB Synced (${lsSizeKb} KB)`;
-  }
+let activeDashRange = "3M";
 
-  let todaySales = 0;
-  let monthlyRevenue = 0;
-  let totalExpenses = 0;
-  let customerOutstanding = 0;
-  const accountedRefs = new Set();
+function collectErpLedgerEvents() {
+  const events = [];
+  const seenKeys = new Set();
+  const today = getTodayIso();
 
   (managementData.accounts || []).forEach(r => {
     const amt = Number(r.amount || 0);
-    if (r.refNo) accountedRefs.add(String(r.refNo).trim().toLowerCase());
+    const date = (r.date || today).slice(0, 10);
+    if (r.refNo) seenKeys.add(String(r.refNo).trim().toLowerCase());
     if (r.type === "receipt") {
-      if (r.date === today) todaySales += amt;
-      if (String(r.date || "").startsWith(monthPrefix)) monthlyRevenue += amt;
+      events.push({ date, kind: "revenue", amount: amt, source: "Account Receipt", label: r.partyName || r.refNo || "Receipt" });
     } else if (r.type === "expense" || r.type === "payment") {
-      if (String(r.date || "").startsWith(monthPrefix)) totalExpenses += amt;
-    } else if (r.type === "receivable") {
-      customerOutstanding += amt;
+      events.push({ date, kind: "expense", amount: amt, source: r.type === "payment" ? "Supplier Payment" : "Expense", label: r.partyName || r.refNo || "Expense" });
+    }
+  });
+
+  (managementData.docHistory || []).forEach(d => {
+    const mod = d.module;
+    const numKey = String(d.number || "").trim().toLowerCase();
+    const date = (d.date || today).slice(0, 10);
+    const amt = Number(d.total || 0);
+    if ((mod === "invoice" || mod === "fbr" || mod === "receipt") && (!numKey || !seenKeys.has(numKey))) {
+      if (numKey) seenKeys.add(numKey);
+      events.push({ date, kind: "revenue", amount: amt, source: mod.toUpperCase(), label: `${d.number} (${d.party || "Customer"})` });
+    } else if ((mod === "expense" || mod === "salary") && (!numKey || !seenKeys.has(numKey))) {
+      if (numKey) seenKeys.add(numKey);
+      events.push({ date, kind: "expense", amount: amt, source: mod === "salary" ? "Payroll" : "Expense Voucher", label: `${d.number} (${d.party || "Staff"})` });
     }
   });
 
   if (moduleData.invoice) {
+    const numKey = String(moduleData.invoice.number || "").trim().toLowerCase();
     const invTotal = calcDocGrandTotal(moduleData.invoice);
-    const invPaid = Number(moduleData.invoice.amountPaid || 0);
-    const invDate = moduleData.invoice.date || today;
-    const invRef = String(moduleData.invoice.number || "").trim().toLowerCase();
-    if (!invRef || !accountedRefs.has(invRef)) {
-      if (invDate === today) todaySales += invTotal;
-      if (String(invDate).startsWith(monthPrefix)) monthlyRevenue += invTotal;
-    }
-    if (moduleData.invoice.status !== "PAID") {
-      customerOutstanding += Math.max(0, invTotal - invPaid);
+    if (invTotal > 0 && (!numKey || !seenKeys.has(numKey))) {
+      events.push({
+        date: (moduleData.invoice.date || today).slice(0, 10),
+        kind: "revenue",
+        amount: invTotal,
+        source: "Active Invoice",
+        label: moduleData.invoice.number || "Invoice"
+      });
     }
   }
   if (moduleData.expense) {
-    const expDate = moduleData.expense.date || today;
-    if (String(expDate).startsWith(monthPrefix)) {
-      totalExpenses += calcDocGrandTotal(moduleData.expense);
+    const numKey = String(moduleData.expense.number || "").trim().toLowerCase();
+    const expTotal = calcDocGrandTotal(moduleData.expense);
+    if (expTotal > 0 && (!numKey || !seenKeys.has(numKey))) {
+      events.push({
+        date: (moduleData.expense.date || today).slice(0, 10),
+        kind: "expense",
+        amount: expTotal,
+        source: "Active Expense",
+        label: moduleData.expense.number || "Expense"
+      });
+    }
+  }
+  return events;
+}
+
+function getDateCutoffForRange(rangeKey) {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (rangeKey === "7D") { d.setDate(d.getDate() - 6); return d.toISOString().slice(0, 10); }
+  if (rangeKey === "30D") { d.setDate(d.getDate() - 29); return d.toISOString().slice(0, 10); }
+  if (rangeKey === "THIS_MONTH") return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  if (rangeKey === "3M") { d.setMonth(d.getMonth() - 2); d.setDate(1); return d.toISOString().slice(0, 10); }
+  if (rangeKey === "6M") { d.setMonth(d.getMonth() - 5); d.setDate(1); return d.toISOString().slice(0, 10); }
+  if (rangeKey === "1Y") { d.setMonth(d.getMonth() - 11); d.setDate(1); return d.toISOString().slice(0, 10); }
+  return "1970-01-01";
+}
+
+function computeErpFinancialSeries(rangeKey = "3M") {
+  const events = collectErpLedgerEvents();
+  const now = new Date();
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const buckets = [];
+
+  if (rangeKey === "7D") {
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const iso = dt.toISOString().slice(0, 10);
+      buckets.push({ key: iso, label: dt.toLocaleDateString("en-PK", { weekday: "short" }), match: d => d === iso, revenue: 0, expense: 0, profit: 0 });
+    }
+  } else if (rangeKey === "30D" || rangeKey === "THIS_MONTH") {
+    const count = 5;
+    const span = rangeKey === "30D" ? 30 : now.getDate();
+    const step = Math.max(1, Math.ceil(span / count));
+    for (let i = count - 1; i >= 0; i--) {
+      const endDt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i * step);
+      const startDt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (i + 1) * step + 1);
+      const sIso = startDt.toISOString().slice(0, 10);
+      const eIso = endDt.toISOString().slice(0, 10);
+      buckets.push({ key: `${sIso}_${eIso}`, label: `${endDt.getDate()} ${monthNames[endDt.getMonth()]}`, match: d => d >= sIso && d <= eIso, revenue: 0, expense: 0, profit: 0 });
+    }
+  } else {
+    const months = rangeKey === "3M" ? 3 : rangeKey === "6M" ? 6 : 12;
+    for (let i = months - 1; i >= 0; i--) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const pref = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      buckets.push({ key: pref, label: `${monthNames[dt.getMonth()]}${months === 12 ? "" : " " + String(dt.getFullYear()).slice(2)}`, match: d => d.startsWith(pref), revenue: 0, expense: 0, profit: 0 });
     }
   }
 
-  const netProfit = monthlyRevenue - totalExpenses;
+  events.forEach(ev => {
+    buckets.forEach(b => {
+      if (b.match(ev.date)) {
+        if (ev.kind === "revenue") b.revenue += ev.amount;
+        else if (ev.kind === "expense") b.expense += ev.amount;
+      }
+    });
+  });
+
+  let totalRevenue = 0;
+  let totalExpense = 0;
+  buckets.forEach(b => {
+    b.profit = b.revenue - b.expense;
+    totalRevenue += b.revenue;
+    totalExpense += b.expense;
+  });
+
+  return {
+    buckets,
+    totalRevenue,
+    totalExpense,
+    netProfit: totalRevenue - totalExpense
+  };
+}
+
+function buildMiniSparklineSvg(values, strokeColor, fillColor) {
+  const pts = values.length >= 2 ? values : [0, values[0] || 0];
+  const max = Math.max(1, ...pts);
+  const min = Math.min(0, ...pts);
+  const span = Math.max(1, max - min);
+  const w = 88, h = 28;
+  const coords = pts.map((v, i) => {
+    const x = (i / Math.max(1, pts.length - 1)) * w;
+    const y = h - 3 - ((v - min) / span) * (h - 6);
+    return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+  });
+  const lineD = coords.map((p, i) => `${i === 0 ? "M" : "L"}${p[0]},${p[1]}`).join(" ");
+  const areaD = `${lineD} L${w},${h} L0,${h} Z`;
+  return `<svg viewBox="0 0 ${w} ${h}" class="dash-spark-svg" preserveAspectRatio="none">
+    <path d="${areaD}" fill="${fillColor}" opacity="0.22"></path>
+    <path d="${lineD}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>`;
+}
+
+function buildFinancialSvgChart(series) {
+  const buckets = series.buckets;
+  const W = 560, H = 205;
+  const padL = 48, padR = 16, padT = 16, padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const allVals = buckets.flatMap(b => [b.revenue, b.expense, Math.max(0, b.profit)]);
+  const maxVal = Math.max(1000, ...allVals);
+  const niceMax = Math.ceil(maxVal / 1000) * 1000;
+
+  const fmtShort = v => {
+    if (v >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+    if (v >= 1000) return Math.round(v / 1000) + "K";
+    return String(Math.round(v));
+  };
+
+  const getPoints = key => buckets.map((b, i) => {
+    const x = padL + (buckets.length === 1 ? plotW / 2 : (i / (buckets.length - 1)) * plotW);
+    const val = Math.max(0, Number(b[key]) || 0);
+    const y = padT + plotH - (val / niceMax) * plotH;
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), val, label: b.label, bucket: b };
+  });
+
+  const revPts = getPoints("revenue");
+  const expPts = getPoints("expense");
+  const profPts = getPoints("profit");
+
+  const toLine = pts => pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  const toArea = pts => `${toLine(pts)} L${pts[pts.length - 1].x},${padT + plotH} L${pts[0].x},${padT + plotH} Z`;
+
+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
+    const y = (padT + plotH - f * plotH).toFixed(1);
+    const val = fmtShort(niceMax * f);
+    return `
+      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(148,163,184,0.18)" stroke-dasharray="3,3" />
+      <text x="${padL - 8}" y="${Number(y) + 3.5}" text-anchor="end" fill="#94a3b8" font-size="10">${val}</text>
+    `;
+  }).join("");
+
+  const xLabels = revPts.map(p => `<text x="${p.x}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10">${safeText(p.label)}</text>`).join("");
+
+  const dots = [
+    ...revPts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"><title>${safeText(p.label)} Revenue: Rs. ${money(p.val)}</title></circle>`),
+    ...expPts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#f59e0b" stroke="#0f172a" stroke-width="1.5"><title>${safeText(p.label)} Expenses: Rs. ${money(p.val)}</title></circle>`),
+    ...profPts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#34d399" stroke="#0f172a" stroke-width="1.5"><title>${safeText(p.label)} Profit: Rs. ${money(p.bucket.profit)}</title></circle>`)
+  ].join("");
+
+  return `
+    <svg viewBox="0 0 ${W} ${H}" class="dash-chart-svg" role="img" aria-label="Financial Analytics Chart">
+      <defs>
+        <linearGradient id="erpRevGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
+        </linearGradient>
+        <linearGradient id="erpProfGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#34d399" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#34d399" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      ${gridLines}
+      <path d="${toArea(revPts)}" fill="url(#erpRevGrad)" />
+      <path d="${toArea(profPts)}" fill="url(#erpProfGrad)" />
+      <path d="${toLine(revPts)}" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${toLine(expPts)}" fill="none" stroke="#f59e0b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${toLine(profPts)}" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+      ${dots}
+      ${xLabels}
+    </svg>
+  `;
+}
+
+function renderExecutiveDashboard() {
+  const grid = $("execKpiGrid");
+  if (!grid) return;
+
+  if (companyState && companyState.brandColor) {
+    document.documentElement.style.setProperty("--primary", companyState.brandColor);
+  }
+
+  const periodSel = $("dashPeriodSelect");
+  if (periodSel && !periodSel.dataset.bound) {
+    periodSel.dataset.bound = "1";
+    periodSel.value = activeDashRange;
+    periodSel.addEventListener("change", () => {
+      activeDashRange = periodSel.value || "3M";
+      renderExecutiveDashboard();
+    });
+  }
+
+  const welcomeEl = $("dashWelcomeTitle");
+  if (welcomeEl) {
+    welcomeEl.textContent = companyState && companyState.name
+      ? `Welcome Back, ${companyState.name}!`
+      : "Welcome Back, Admin!";
+  }
+  if ($("dashCompanyLabel")) {
+    $("dashCompanyLabel").textContent = companyState && companyState.name
+      ? `${companyState.name} · Grow your business with smart offline tools.`
+      : "Grow your business with smart offline management tools.";
+  }
+
+  const series = computeErpFinancialSeries(activeDashRange);
+  const monthSeries = computeErpFinancialSeries("3M");
+  const prevBucket = monthSeries.buckets[monthSeries.buckets.length - 2] || { revenue: 0 };
+  const currBucket = monthSeries.buckets[monthSeries.buckets.length - 1] || { revenue: 0 };
+  let growthPct = 0;
+  let growthLabel = "Live";
+  if (prevBucket.revenue > 0) {
+    growthPct = Math.round(((currBucket.revenue - prevBucket.revenue) / prevBucket.revenue) * 1000) / 10;
+    growthLabel = (growthPct >= 0 ? "+" : "") + growthPct + "%";
+  } else if (currBucket.revenue > 0) {
+    growthLabel = "+100%";
+  } else {
+    growthLabel = "0.0%";
+  }
+  if ($("dashGrowthPct")) $("dashGrowthPct").textContent = growthLabel;
+  if ($("dashGrowthBars")) {
+    const revVals = monthSeries.buckets.map(b => b.revenue);
+    const maxR = Math.max(1, ...revVals);
+    $("dashGrowthBars").innerHTML = revVals.concat(currBucket.revenue).slice(-6).map(v => {
+      const h = Math.max(18, Math.round((v / maxR) * 100));
+      return `<span style="height:${h}%"></span>`;
+    }).join("");
+  }
+
+  const hist = Array.isArray(managementData.docHistory) ? managementData.docHistory : [];
+  const invoiceDocs = hist.filter(d => d.module === "invoice" || d.module === "fbr");
+  const invoiceCount = invoiceDocs.length + (moduleData.invoice && moduleData.invoice.number && !invoiceDocs.some(d => d.number === moduleData.invoice.number) ? 1 : 0);
   const lowStockCount = (managementData.inventory || []).filter(i => Number(i.qty || 0) <= Number(i.reorderLevel || 0)).length;
+  const totalCustomers = (customers || []).length + (managementData.crmLeads || []).length;
+
+  const revSpark = series.buckets.map(b => b.revenue);
+  const profSpark = series.buckets.map(b => Math.max(0, b.profit));
+  const expSpark = series.buckets.map(b => b.expense);
 
   const cards = [
-    { label: "Today's Sales", value: "Rs. " + money(todaySales), sub: today, color: "#0284c7", bg: "#f0f9ff", href: "invoice.html" },
-    { label: "Monthly Revenue", value: "Rs. " + money(monthlyRevenue), sub: "This Month", color: "#059669", bg: "#ecfdf5", href: "accounts.html" },
-    { label: "Total Expenses", value: "Rs. " + money(totalExpenses), sub: "Vouchers & Outflow", color: "#dc2626", bg: "#fef2f2", href: "expense-voucher.html" },
-    { label: "Net Profit", value: (netProfit < 0 ? "-Rs. " : "Rs. ") + money(Math.abs(netProfit)), sub: netProfit >= 0 ? "Profitable" : "Deficit", color: netProfit >= 0 ? "#166534" : "#b91c1c", bg: netProfit >= 0 ? "#f0fdf4" : "#fef2f2", href: "accounts.html" },
-    { label: "Customer Outstanding", value: "Rs. " + money(customerOutstanding), sub: "Receivables Due", color: "#d97706", bg: "#fffbeb", href: "invoice.html" },
-    { label: "Low Stock Products", value: String(lowStockCount), sub: lowStockCount > 0 ? "Reorder Needed" : "All Stock Healthy", color: lowStockCount > 0 ? "#dc2626" : "#059669", bg: lowStockCount > 0 ? "#fef2f2" : "#ecfdf5", href: "inventory.html" }
+    {
+      label: "Total Revenue",
+      value: "PKR " + money(series.totalRevenue),
+      sub: activeDashRange === "THIS_MONTH" ? "This Month" : `Period: ${activeDashRange}`,
+      trendClass: "up",
+      color: "#059669",
+      icon: "💵",
+      iconBg: "#dcfce7",
+      spark: buildMiniSparklineSvg(revSpark, "#10b981", "#10b981"),
+      href: "accounts.html"
+    },
+    {
+      label: "Net Profit",
+      value: (series.netProfit < 0 ? "-PKR " : "PKR ") + money(Math.abs(series.netProfit)),
+      sub: series.totalRevenue > 0 ? `${Math.round((series.netProfit / series.totalRevenue) * 100)}% Margin` : "Live Calculation",
+      trendClass: series.netProfit >= 0 ? "up" : "down",
+      color: "#2563eb",
+      icon: "💼",
+      iconBg: "#dbeafe",
+      spark: buildMiniSparklineSvg(profSpark, "#3b82f6", "#3b82f6"),
+      href: "reports.html"
+    },
+    {
+      label: "Total Invoices",
+      value: String(invoiceCount),
+      sub: `${hist.length} Total Archived Docs`,
+      trendClass: "up",
+      color: "#7c3aed",
+      icon: "🧾",
+      iconBg: "#ede9fe",
+      spark: buildMiniSparklineSvg(expSpark.map((_, i) => i + 1 + (invoiceCount > 0 ? 1 : 0)), "#8b5cf6", "#8b5cf6"),
+      href: "invoice.html"
+    },
+    {
+      label: "Low Stock Items",
+      value: String(lowStockCount),
+      sub: lowStockCount > 0 ? "Needs Attention" : "All Stock Healthy",
+      trendClass: lowStockCount > 0 ? "warn" : "up",
+      color: lowStockCount > 0 ? "#ea580c" : "#059669",
+      icon: "📦",
+      iconBg: lowStockCount > 0 ? "#ffedd5" : "#dcfce7",
+      spark: buildMiniSparklineSvg([Math.max(1, (managementData.inventory || []).length), Math.max(0, lowStockCount)], lowStockCount > 0 ? "#f97316" : "#10b981", lowStockCount > 0 ? "#f97316" : "#10b981"),
+      href: "inventory.html#reorder"
+    },
+    {
+      label: "Customers & Leads",
+      value: String(totalCustomers),
+      sub: `${(customers || []).length} Directory · ${(managementData.crmLeads || []).length} CRM`,
+      trendClass: "up",
+      color: "#0d9488",
+      icon: "👥",
+      iconBg: "#ccfbf1",
+      spark: buildMiniSparklineSvg([Math.max(1, (customers || []).length), Math.max(1, totalCustomers)], "#14b8a6", "#14b8a6"),
+      href: "crm.html"
+    }
   ];
 
   grid.innerHTML = cards.map(c => `
-    <a href="${c.href}" class="dash-kpi-card" style="border-left-color:${c.color};">
-      <div class="dash-kpi-label">${c.label}</div>
-      <div class="dash-kpi-val" style="color:${c.color};">${c.value}</div>
-      <div class="dash-kpi-sub" style="background:${c.bg};">${c.sub}</div>
+    <a href="${c.href}" class="dash-kpi-v2">
+      <div class="dash-kpi-v2-top">
+        <div class="dash-kpi-v2-icon" style="background:${c.iconBg};color:${c.color};">${c.icon}</div>
+        <div class="dash-kpi-v2-meta">
+          <span class="dash-kpi-v2-label">${c.label}</span>
+          <strong class="dash-kpi-v2-val">${c.value}</strong>
+        </div>
+      </div>
+      <div class="dash-kpi-v2-foot">
+        <span class="dash-kpi-v2-sub ${c.trendClass}">${c.sub}</span>
+        ${c.spark}
+      </div>
     </a>
   `).join("");
 
-  const hist = Array.isArray(managementData.docHistory) ? managementData.docHistory : [];
-  if ($("dashHistoryCount")) $("dashHistoryCount").textContent = `${hist.length} record${hist.length === 1 ? "" : "s"}`;
-  const recentEl = $("dashRecentDocs");
-  if (recentEl) {
-    if (!hist.length) {
-      recentEl.innerHTML = `<div class="dash-empty">No saved/printed documents yet. Open Quotation or Tax Invoice to create your first document.</div>`;
-    } else {
-      recentEl.innerHTML = hist.slice(0, 6).map(d => {
-        const href = ERP_MODULE_PAGES[d.module] || "index.html";
-        return `
-          <a href="${href}" class="dash-list-row">
-            <div>
-              <strong>${safeText(d.number || d.module)}</strong>
-              <span>${safeText(d.party || "Customer")} · ${safeText(d.date || "")}</span>
-            </div>
-            <div class="dash-list-amt">Rs. ${money(d.total || 0)}</div>
-          </a>`;
-      }).join("");
+  // Financial Analytics Chart & Range Tabs
+  const chartBox = $("dashFinancialChart");
+  if (chartBox) chartBox.innerHTML = buildFinancialSvgChart(series);
+  if ($("dashTotalRev")) $("dashTotalRev").textContent = "PKR " + money(series.totalRevenue);
+  if ($("dashTotalExp")) $("dashTotalExp").textContent = "PKR " + money(series.totalExpense);
+  if ($("dashNetProfit")) $("dashNetProfit").textContent = (series.netProfit < 0 ? "-PKR " : "PKR ") + money(Math.abs(series.netProfit));
+
+  document.querySelectorAll("[data-dash-range]").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-dash-range") === activeDashRange);
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        activeDashRange = btn.getAttribute("data-dash-range") || "3M";
+        if (periodSel) periodSel.value = activeDashRange;
+        renderExecutiveDashboard();
+      });
     }
+  });
+
+  // Module Progress (15 Modules live activity/records)
+  const modGrid = $("dashModuleProgress");
+  if (modGrid) {
+    const countMod = mod => hist.filter(d => d.module === mod).length + (moduleData[mod] && moduleData[mod].number ? 1 : 0);
+    const modStats = [
+      { icon: "🧾", name: "Invoices", count: countMod("invoice"), color: "#2563eb", href: "invoice.html" },
+      { icon: "📄", name: "Quotations", count: countMod("quotation"), color: "#0284c7", href: "quotation.html" },
+      { icon: "📊", name: "Inventory", count: (managementData.inventory || []).length, color: "#16a34a", href: "inventory.html" },
+      { icon: "📦", name: "Purchase Orders", count: countMod("purchaseOrder"), color: "#d97706", href: "purchase-order.html" },
+      { icon: "⚙️", name: "Production", count: (managementData.productionJobs || []).length, color: "#9333ea", href: "production.html" },
+      { icon: "🚚", name: "Delivery Challan", count: countMod("deliveryChallan"), color: "#7c3aed", href: "delivery-challan.html" },
+      { icon: "👥", name: "CRM Leads", count: (managementData.crmLeads || []).length, color: "#0d9488", href: "crm.html" },
+      { icon: "🏛️", name: "FBR Invoices", count: countMod("fbr"), color: "#1d4ed8", href: "fbr-invoice.html" },
+      { icon: "💰", name: "Accounts", count: (managementData.accounts || []).length, color: "#ea580c", href: "accounts.html" },
+      { icon: "🏦", name: "Cheque Printing", count: countMod("cheque"), color: "#059669", href: "cheque-print.html" },
+      { icon: "👔", name: "HR & Salary", count: (managementData.hrEmployees || []).length + countMod("salary"), color: "#6366f1", href: "hr.html" },
+      { icon: "📅", name: "Attendance", count: (moduleData.attendance && Array.isArray(moduleData.attendance.staff) ? moduleData.attendance.staff.length : 0), color: "#f59e0b", href: "attendance-sheet.html" },
+      { icon: "📑", name: "Expenses", count: countMod("expense"), color: "#dc2626", href: "expense-voucher.html" },
+      { icon: "💵", name: "Cash Receipt", count: countMod("receipt"), color: "#0284c7", href: "cash-receipt.html" },
+      { icon: "📋", name: "Proforma", count: countMod("proformaInvoice"), color: "#475569", href: "proforma-invoice.html" }
+    ];
+    const maxMod = Math.max(5, ...modStats.map(m => m.count));
+    modGrid.innerHTML = modStats.map(m => {
+      const pct = Math.max(8, Math.min(100, Math.round((m.count / maxMod) * 100)));
+      return `
+        <a href="${m.href}" class="dash-mod-prog-row">
+          <span class="dash-mod-prog-name">${m.icon} ${m.name}</span>
+          <span class="dash-mod-prog-bar"><i style="width:${pct}%;background:${m.color};"></i></span>
+          <strong class="dash-mod-prog-cnt">${m.count}</strong>
+        </a>
+      `;
+    }).join("");
   }
 
-  const pipeEl = $("dashPipelineSummary");
-  if (pipeEl) {
-    const activeLeads = (managementData.crmLeads || []).filter(l => l.stage !== "Won" && l.stage !== "Lost");
-    const pipeVal = activeLeads.reduce((s, l) => s + (Number(l.value) || 0), 0);
-    const activeJobs = (managementData.productionJobs || []).filter(j => j.stage !== "Completed").length;
-    pipeEl.innerHTML = `
-      <a href="crm.html" class="dash-mini-stat"><span>CRM Pipeline</span><strong>${activeLeads.length} leads</strong><small>Rs. ${money(pipeVal)}</small></a>
-      <a href="production.html" class="dash-mini-stat"><span>Production Active</span><strong>${activeJobs} jobs</strong><small>${(managementData.productionJobs || []).length} total</small></a>
-      <a href="inventory.html" class="dash-mini-stat"><span>Inventory SKUs</span><strong>${(managementData.inventory || []).length} items</strong><small>${lowStockCount} low stock</small></a>
+  // Production Overview Donut Chart
+  const prodBox = $("dashProductionOverview");
+  if (prodBox) {
+    const jobs = Array.isArray(managementData.productionJobs) ? managementData.productionJobs : [];
+    const totalJobs = jobs.length;
+    const completed = jobs.filter(j => j.stage === "Completed").length;
+    const queued = jobs.filter(j => j.stage === "Queued").length;
+    const inProg = Math.max(0, totalJobs - completed - queued);
+
+    const compPct = totalJobs ? Math.round((completed / totalJobs) * 100) : 0;
+    const progPct = totalJobs ? Math.round((inProg / totalJobs) * 100) : 0;
+    const pendPct = totalJobs ? Math.max(0, 100 - compPct - progPct) : 0;
+
+    const r = 42;
+    const circ = 2 * Math.PI * r;
+    const compLen = (compPct / 100) * circ;
+    const progLen = (progPct / 100) * circ;
+    const pendLen = (pendPct / 100) * circ;
+
+    prodBox.innerHTML = `
+      <div class="dash-donut-wrap">
+        <svg viewBox="0 0 110 110" class="dash-donut-svg">
+          <circle cx="55" cy="55" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="12" />
+          ${totalJobs ? `
+            <circle cx="55" cy="55" r="${r}" fill="none" stroke="#10b981" stroke-width="12" stroke-dasharray="${compLen} ${circ}" transform="rotate(-90 55 55)" />
+            <circle cx="55" cy="55" r="${r}" fill="none" stroke="#3b82f6" stroke-width="12" stroke-dasharray="${progLen} ${circ}" stroke-dashoffset="-${compLen}" transform="rotate(-90 55 55)" />
+            <circle cx="55" cy="55" r="${r}" fill="none" stroke="#f59e0b" stroke-width="12" stroke-dasharray="${pendLen} ${circ}" stroke-dashoffset="-${compLen + progLen}" transform="rotate(-90 55 55)" />
+          ` : ""}
+          <text x="55" y="53" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">${compPct}%</text>
+          <text x="55" y="67" text-anchor="middle" font-size="9" font-weight="600" fill="#64748b">Completed</text>
+        </svg>
+        <div class="dash-donut-legend">
+          <div><span class="dot green"></span>Completed <strong>${compPct}%</strong></div>
+          <div><span class="dot blue"></span>In Progress <strong>${progPct}%</strong></div>
+          <div><span class="dot orange"></span>Pending <strong>${pendPct}%</strong></div>
+          <div class="dash-total-jobs">🏭 Total Jobs: <strong>${totalJobs}</strong></div>
+        </div>
+      </div>
     `;
   }
 
-  const alertsEl = $("dashAlertsPreview");
+  // Smart Alerts
   const alerts = getSystemAlerts();
-  if ($("dashAlertBadge")) $("dashAlertBadge").textContent = alerts.length ? `${alerts.length} alert${alerts.length > 1 ? "s" : ""}` : "All Clear";
+  if ($("dashAlertCountPill")) $("dashAlertCountPill").textContent = String(alerts.length);
+  const alertsEl = $("dashAlertsPreview");
   if (alertsEl) {
     alertsEl.innerHTML = alerts.length
       ? alerts.slice(0, 4).map(a => `
-          <a href="${a.href || "index.html"}" class="dash-list-row">
-            <div><strong>${safeText(a.title)}</strong><span>${safeText(a.detail)}</span></div>
-            <span class="dash-pill-warn">Open →</span>
+          <a href="${a.href || "index.html"}" class="dash-alert-row level-${a.level || "info"}">
+            <div>
+              <strong>${safeText(a.title)}</strong>
+              <span>${safeText(a.detail)}</span>
+            </div>
+            <span class="dash-alert-tag">${safeText(a.tag || "View")}</span>
           </a>`).join("")
-      : `<div class="dash-empty" style="color:#059669;">✅ All inventory and invoices are in good shape.</div>`;
+      : `<div class="dash-empty" style="color:#059669;">✅ All inventory, invoices &amp; HR records look healthy.</div>`;
   }
 
-  const filterInput = $("dashModuleFilter");
-  if (filterInput && !filterInput.dataset.bound) {
-    filterInput.dataset.bound = "1";
-    filterInput.addEventListener("input", () => {
-      const q = filterInput.value.trim().toLowerCase();
-      document.querySelectorAll("#dashModuleGroups .dash-mod-card").forEach(card => {
-        const hay = (card.dataset.mod || "") + " " + card.textContent.toLowerCase();
-        card.style.display = !q || hay.includes(q) ? "" : "none";
+  // Recent Activity Feed
+  const recentEl = $("dashRecentDocs");
+  if (recentEl) {
+    const acts = [];
+    (managementData.activityLog || []).forEach(a => acts.push({ title: a.title, detail: a.detail, time: a.time || a.date || "", href: a.href || "index.html", level: a.level || "info" }));
+    if (acts.length < 5) {
+      hist.slice(0, 5).forEach(d => {
+        if (!acts.some(x => x.title.includes(d.number))) {
+          acts.push({
+            title: `${d.number || d.module} — ${d.party || "Customer"}`,
+            detail: `Rs. ${money(d.total || 0)}`,
+            time: d.date || "",
+            href: ERP_MODULE_PAGES[d.module] ? `${ERP_MODULE_PAGES[d.module]}?archiveId=${encodeURIComponent(d.id)}` : "archive.html",
+            level: "info"
+          });
+        }
       });
-      document.querySelectorAll("#dashModuleGroups .dash-group").forEach(grp => {
-        const visible = grp.querySelectorAll('.dash-mod-card:not([style*="display: none"])').length;
-        grp.style.display = visible ? "" : "none";
+    }
+    if (acts.length < 5) {
+      (managementData.inventoryLogs || []).slice(0, 3).forEach(l => {
+        acts.push({
+          title: `Stock ${l.delta >= 0 ? "In" : "Out"}: ${l.itemName}`,
+          detail: `${l.delta >= 0 ? "+" : ""}${fmtQty(l.delta)} ${l.unit || ""} • ${l.reason || ""}`,
+          time: l.date || "",
+          href: "inventory.html",
+          level: l.delta >= 0 ? "success" : "warn"
+        });
       });
-    });
+    }
+    recentEl.innerHTML = acts.length
+      ? acts.slice(0, 5).map(a => `
+          <a href="${a.href}" class="dash-activity-row">
+            <span class="dash-act-dot ${a.level}"></span>
+            <div class="dash-act-text">
+              <strong>${safeText(a.title)}</strong>
+              <span>${safeText(a.detail)}</span>
+            </div>
+            <small class="dash-act-time">${safeText(a.time)}</small>
+          </a>`).join("")
+      : `<div class="dash-empty">Start creating Quotations, Invoices, or Stock records to see live activity here.</div>`;
+  }
+
+  // Live Footer Mode & Clock
+  const modeEl = $("dashOfflineStatus");
+  if (modeEl) {
+    modeEl.innerHTML = navigator.onLine
+      ? `<strong>Online · Auto-Saved</strong><span>All data saved locally</span>`
+      : `<strong>Offline Mode</strong><span>All data saved locally</span>`;
+  }
+  const clockEl = $("dashLiveClock");
+  if (clockEl) {
+    const updateClock = () => {
+      const now = new Date();
+      clockEl.innerHTML = `<strong>${now.toLocaleDateString("en-PK", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</strong><span>${now.toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" })}</span>`;
+    };
+    updateClock();
+    if (!clockEl.dataset.bound) {
+      clockEl.dataset.bound = "1";
+      setInterval(updateClock, 30000);
+    }
   }
 }
 
@@ -4518,7 +5212,9 @@ const ERP_MODULE_PAGES = {
   fbr: "fbr-invoice.html", purchaseOrder: "purchase-order.html",
   deliveryChallan: "delivery-challan.html", proformaInvoice: "proforma-invoice.html",
   salary: "salary-slip.html", expense: "expense-voucher.html", receipt: "cash-receipt.html",
-  cheque: "cheque-print.html", attendance: "attendance-sheet.html", production: "production.html"
+  cheque: "cheque-print.html", attendance: "attendance-sheet.html", production: "production.html",
+  inventory: "inventory.html", accounts: "accounts.html", crm: "crm.html",
+  reports: "reports.html", archive: "archive.html", hr: "hr.html"
 };
 let erpPdfLibPromise = null;
 let erpHtml2PdfPromise = null;
@@ -4669,25 +5365,67 @@ function extractErpPdfSnapshot(doc, PDFLib) {
   }
   return { keywords, snapshot };
 }
-function downloadErpPdf(bytes, filename) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+async function downloadErpPdf(bytes, filename) {
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  if (typeof window.showSaveFilePicker === "function") {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: "PDF Document", accept: { "application/pdf": [".pdf"] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return "saved";
+    } catch (err) {
+      if (err && err.name === "AbortError") return "cancelled";
+    }
+  }
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return "saved";
+}
+function buildErpPdfExportStage(source, attachSheet) {
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;z-index:-1;";
+  const root = document.createElement("div");
+  root.className = "erp-pdf-export-root";
+  const stripClone = el => {
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll(".no-print, .no-print-mgmt, button, .preview-tools, #erpDupDocWarn").forEach(node => {
+      if (node.tagName === "BUTTON" || node.classList.contains("no-print") || node.classList.contains("no-print-mgmt") || node.classList.contains("preview-tools") || node.id === "erpDupDocWarn") {
+        node.remove();
+      }
+    });
+    clone.removeAttribute("id");
+    clone.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+    clone.style.transform = "none";
+    clone.style.marginBottom = "0px";
+    return clone;
+  };
+  const mainClone = stripClone(source);
+  if (source.id === "paper" || source.classList.contains("paper")) {
+    mainClone.classList.add("erp-pdf-export-paper");
+  }
+  root.appendChild(mainClone);
+  if (attachSheet && attachSheet.children.length) {
+    const attachClone = stripClone(attachSheet);
+    attachClone.classList.add("erp-pdf-export-paper");
+    root.appendChild(attachClone);
+  }
+  host.appendChild(root);
+  document.body.appendChild(host);
+  return { host, root };
 }
 async function generateErpNativePdf(customName) {
   const attachSheet = $("pQuoteAttachmentsPage");
-  const hasAttachments = !!(attachSheet && attachSheet.children.length);
-  // Attachments sheet is a sibling of #paper inside #paperViewport — target the
-  // viewport so annexure pages are included in the PDF/html2canvas capture.
-  const target = (hasAttachments && $("paperViewport")) || document.getElementById("paper") || document.querySelector("main") || document.querySelector(".container");
-  if (!target) { showErpToast("Is page ka printable document nahi mila.", "warn"); return; }
+  const source = document.getElementById("paper") || document.querySelector("main") || document.querySelector(".container");
+  if (!source) { showErpToast("Is page ka printable document nahi mila.", "warn"); return; }
   if ($("companyName") && typeof recordDocumentHistory === "function") recordDocumentHistory(currentModule);
   const printButtons = Array.from(document.querySelectorAll(".print-btn"));
   printButtons.forEach(b => { b.disabled = true; b.dataset.oldText = b.innerText; b.innerText = "PDF tayyar ho rahi hai…"; });
-  const paperEl = document.getElementById("paper");
-  const prevTransform = paperEl ? paperEl.style.transform : "";
-  const prevMarginBottom = paperEl ? paperEl.style.marginBottom : "";
-  if (paperEl) { paperEl.style.transform = "none"; paperEl.style.marginBottom = "0px"; }
+  let exportHost = null;
   try {
     const html2pdf = await loadErpHtml2Pdf();
     const PDFLib = await loadErpPdfLib();
@@ -4695,11 +5433,32 @@ async function generateErpNativePdf(customName) {
     const snapshot = getErpEditableSnapshot();
     const rawName = (customName || "").trim() || (document.title || currentModule);
     const filenameBase = rawName.replace(/[\\/:*?"<>|]+/g, "-").trim() || currentModule;
+    const stage = buildErpPdfExportStage(source, attachSheet);
+    exportHost = stage.host;
+    const exportRoot = stage.root;
+    await Promise.all(Array.from(exportRoot.querySelectorAll("img")).map(img => {
+      if (!img.getAttribute("src") || img.style.display === "none") return Promise.resolve();
+      if (img.complete) return typeof img.decode === "function" ? img.decode().catch(() => {}) : Promise.resolve();
+      return new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 1500); });
+    }));
     const worker = html2pdf().set({
-      margin: [8, 8, 8, 8], filename: filenameBase + ".pdf",
-      image: { type: "jpeg", quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"] }
-    }).from(target).toPdf();
+      margin: [8, 8, 8, 8],
+      filename: filenameBase + ".pdf",
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+        scrollX: 0,
+        scrollY: 0
+      },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: {
+        mode: ["css", "legacy"],
+        avoid: ["tr", ".doc-header", ".client-section", ".bottom-grid", ".signatures", ".doc-footer", ".terms-box", ".totals-box", ".erp-att-card", ".erp-att-footer"]
+      }
+    }).from(exportRoot).toPdf();
     const jsPdf = await worker.get("pdf");
     const raw = jsPdf.output("arraybuffer");
     const pdfDoc = await PDFLib.PDFDocument.load(raw);
@@ -4712,14 +5471,18 @@ async function generateErpNativePdf(customName) {
     pdfDoc.setKeywords([ERP_PDF_SCHEMA, "ERP Suite Editable PDF", "module:" + currentModule]);
     pdfDoc.setProducer("Enterprise Business Document ERP Suite");
     const output = await pdfDoc.save();
-    downloadErpPdf(output, filenameBase + ".pdf");
-    showErpToast("Editable ERP PDF downloaded.", "success");
+    const saveResult = await downloadErpPdf(output, filenameBase + ".pdf");
+    if (saveResult === "cancelled") {
+      showErpToast("PDF save cancel kar di gayi.", "info");
+    } else {
+      showErpToast("Editable ERP PDF saved successfully.", "success");
+    }
   } catch (err) {
     console.warn("Falling back to browser print:", err);
     showErpToast("Offline / Direct Print mode: opening browser Print / Save as PDF.", "info");
     setTimeout(() => window.print(), 120);
   } finally {
-    if (paperEl) { paperEl.style.transform = prevTransform; paperEl.style.marginBottom = prevMarginBottom; }
+    if (exportHost && exportHost.parentNode) exportHost.parentNode.removeChild(exportHost);
     printButtons.forEach(b => { b.disabled = false; b.innerText = b.dataset.oldText || "Print / Save PDF"; delete b.dataset.oldText; });
   }
 }
@@ -4777,36 +5540,54 @@ function applyErpPdfSnapshot(snapshot) {
   if (typeof renderCrm === "function" && currentModule === "crm") renderCrm();
   if (typeof writeStorageState === "function") writeStorageState(true);
 }
+function openPdfCorrectionModal() {
+  if (!$("erpPdfCorrector")) installPdfCorrectionTool();
+  window.erpPendingPdfSnapshot = null;
+  if ($("pdfCorrectFile")) $("pdfCorrectFile").value = "";
+  if ($("pdfCorrectImport")) $("pdfCorrectImport").disabled = true;
+  if ($("pdfCorrectStatus")) $("pdfCorrectStatus").textContent = "Abhi koi file select nahi ki gayi.";
+  $("erpPdfCorrector").style.display = "block";
+}
 function installPdfCorrectionTool() {
-  // PDF correction is available only inside document modules, never on the dashboard.
+  // PDF correction is available from every page (including Dashboard & Sidebar).
   // Factory Reset clears ERP records, but must not affect the marker embedded in an exported PDF.
-  if (currentModule === "dashboard" || !$("companyName")) return;
   if ($("erpPdfCorrector")) return;
-  const launcher = document.createElement("button");
-  launcher.id = "erpPdfCorrectorLauncher"; launcher.type = "button";
-  launcher.textContent = "📄 Edit ERP PDF";
-  launcher.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:9998;background:#174a83;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;box-shadow:0 5px 18px #0003;cursor:pointer";
-  launcher.addEventListener("click", () => {
-    window.erpPendingPdfSnapshot = null;
-    if ($("pdfCorrectFile")) $("pdfCorrectFile").value = "";
-    if ($("pdfCorrectImport")) $("pdfCorrectImport").disabled = true;
-    if ($("pdfCorrectStatus")) $("pdfCorrectStatus").textContent = "Abhi koi file select nahi ki gayi.";
-    $("erpPdfCorrector").style.display = "block";
-  });
-  document.body.appendChild(launcher);
+  if ($("companyName") && !$("erpPdfCorrectorLauncher")) {
+    const launcher = document.createElement("button");
+    launcher.id = "erpPdfCorrectorLauncher"; launcher.type = "button";
+    launcher.textContent = "📄 Edit ERP PDF";
+    launcher.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:9998;background:#174a83;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;box-shadow:0 5px 18px #0003;cursor:pointer";
+    launcher.addEventListener("click", openPdfCorrectionModal);
+    document.body.appendChild(launcher);
+  }
   const modal = document.createElement("div"); modal.id = "erpPdfCorrector";
   modal.style.cssText = "display:none;position:fixed;inset:0;z-index:9999;background:#0f172acc;padding:18px;overflow:auto";
   modal.innerHTML = `<div style="max-width:760px;margin:5vh auto;background:#fff;border-radius:14px;padding:20px;color:#172033;box-shadow:0 15px 50px #0005">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">ERP PDF Editor</h2><button type="button" id="pdfCorrectClose" class="btn-secondary">Close ✕</button></div>
-    <p style="font-size:14px;line-height:1.6;color:#475569">Sirf woh PDF upload karein jo isi ERP Suite ke <b>Print / Save PDF</b> button se banayi gayi ho. Upload par asal editable fields isi module mein wapas khul jayengi. Aap fields ko Word ki tarah edit karke nayi PDF bana sakte hain. Bahar ki PDF accept nahi hogi.</p>
-    <label style="display:block;font-weight:700;margin:14px 0 6px">ERP se banayi hui PDF select karein</label>
-    <input id="pdfCorrectFile" type="file" accept="application/pdf,.pdf" style="width:100%">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">📄 ERP PDF Editor</h2><button type="button" id="pdfCorrectClose" class="btn-secondary">Close ✕</button></div>
+    <p style="font-size:14px;line-height:1.6;color:#475569">Sirf woh PDF upload karein jo isi ERP Suite ke <b>Print / Save PDF</b> button se banayi gayi ho. Upload par asal editable fields uske module mein wapas khul jayengi — aap Word ki tarah edit karke nayi PDF save kar sakte hain.</p>
+    <div id="pdfCorrectDropzone" style="border:2px dashed #93c5fd;background:#f8fafc;border-radius:12px;padding:16px;margin:12px 0;text-align:center;">
+      <label for="pdfCorrectFile" style="display:block;font-weight:700;margin-bottom:8px;cursor:pointer;color:#0f172a;">ERP PDF yahan drag &amp; drop karein ya file select karein</label>
+      <input id="pdfCorrectFile" type="file" accept="application/pdf,.pdf" style="width:100%;max-width:420px;margin:0 auto;">
+    </div>
     <div id="pdfCorrectStatus" role="status" style="font-size:13px;line-height:1.5;color:#475569;margin:12px 0">Abhi koi file select nahi ki gayi.</div>
-    <button type="button" id="pdfCorrectImport" disabled style="background:#174a83;color:white;border:0;border-radius:8px;padding:10px 16px;font-weight:700">Open Editable ERP Form</button>
+    <button type="button" id="pdfCorrectImport" disabled style="background:#174a83;color:white;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer;">Open Editable ERP Form</button>
   </div>`;
   document.body.appendChild(modal);
+  modal.addEventListener("click", e => { if (e.target === modal) modal.style.display = "none"; });
   $("pdfCorrectClose").addEventListener("click", () => { modal.style.display = "none"; });
   $("pdfCorrectFile").addEventListener("change", handlePdfCorrectionUpload);
+  const dz = $("pdfCorrectDropzone");
+  if (dz) {
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.style.borderColor = "#2563eb"; dz.style.background = "#eff6ff"; });
+    dz.addEventListener("dragleave", () => { dz.style.borderColor = "#93c5fd"; dz.style.background = "#f8fafc"; });
+    dz.addEventListener("drop", e => {
+      e.preventDefault();
+      dz.style.borderColor = "#93c5fd"; dz.style.background = "#f8fafc";
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      handlePdfCorrectionUpload({ target: { files: [f], value: "" } });
+    });
+  }
   $("pdfCorrectImport").addEventListener("click", importErpGeneratedPdf);
 }
 async function handlePdfCorrectionUpload(event) {
@@ -4814,7 +5595,7 @@ async function handlePdfCorrectionUpload(event) {
   const status = $("pdfCorrectStatus"), button = $("pdfCorrectImport");
   window.erpPendingPdfSnapshot = null; button.disabled = true;
   if (!file) return;
-  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) { status.textContent = "Sirf PDF file upload karein."; event.target.value = ""; return; }
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) { status.textContent = "Sirf PDF file upload karein."; if (event.target.value !== undefined) event.target.value = ""; return; }
   status.textContent = "PDF check ki ja rahi hai…";
   try {
     const PDFLib = await loadErpPdfLib();
@@ -4822,7 +5603,11 @@ async function handlePdfCorrectionUpload(event) {
     const { keywords, snapshot } = extractErpPdfSnapshot(doc, PDFLib);
     if (!keywords.includes(ERP_PDF_SCHEMA) || !snapshot) throw new Error("Yeh PDF is ERP Suite se generate nahi hui. Sirf ERP ke Print / Save PDF button se banayi hui original PDF upload karein.");
     window.erpPendingPdfSnapshot = snapshot;
-    status.textContent = `Verified ERP PDF ✓  Module: ${snapshot.module}  |  ${snapshot.fields.length} editable fields mil gaye. Open button dabayein.`;
+    const modRec = snapshot.moduleRecord || {};
+    const docNum = modRec.number ? ` | Doc #: ${modRec.number}` : "";
+    const docParty = modRec.customerName || modRec.vendorName || modRec.employeeName || modRec.partyName || "";
+    const partyInfo = docParty ? ` | ${docParty}` : "";
+    status.textContent = `Verified ERP PDF ✓  Module: ${snapshot.module}${docNum}${partyInfo}  (${snapshot.fields.length} editable fields). Open button dabayein.`;
     button.disabled = false;
   } catch (err) {
     status.textContent = err && err.message ? err.message : "PDF verify nahi ho saki.";
@@ -4987,9 +5772,15 @@ function openPrintPreviewModal() {
     if (e.target === $("erpPpStage")) closePrintPreviewModal();
   });
   $("erpPpBrowserPrint").addEventListener("click", () => {
+    const customName = $("erpPpFilename") ? $("erpPpFilename").value.trim() : "";
+    const oldTitle = document.title;
+    if (customName) document.title = customName.replace(/[\\/:*?"<>|]+/g, "-");
     closePrintPreviewModal();
     if ($("companyName") && typeof recordDocumentHistory === "function") recordDocumentHistory(currentModule);
-    setTimeout(() => window.print(), 80);
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => { document.title = oldTitle; }, 400);
+    }, 80);
   });
   $("erpPpDownloadPdf").addEventListener("click", () => {
     const fileName = $("erpPpFilename") ? $("erpPpFilename").value : "";
@@ -4999,16 +5790,9 @@ function openPrintPreviewModal() {
 }
 
 function installPrintPreviewTool() {
-  document.querySelectorAll(".print-btn").forEach(btn => {
-    if (btn.previousElementSibling && btn.previousElementSibling.classList.contains("erp-preview-btn")) return;
-    const pBtn = document.createElement("button");
-    pBtn.type = "button";
-    pBtn.className = "erp-preview-btn";
-    pBtn.innerHTML = "<span>👁️</span> Print Preview";
-    pBtn.title = "Print karne se pehle poora A4 page preview dekhein";
-    pBtn.addEventListener("click", openPrintPreviewModal);
-    btn.parentNode.insertBefore(pBtn, btn);
-  });
+  // Print / Save PDF buttons already open the full A4 Print Preview modal (with attachments)
+  // directly on click, so no separate redundant eye preview button is needed.
+  document.querySelectorAll(".erp-preview-btn").forEach(el => el.remove());
   if (!document.body.dataset.ppEscBound) {
     document.body.dataset.ppEscBound = "1";
     document.addEventListener("keydown", e => {
@@ -5017,9 +5801,637 @@ function installPrintPreviewTool() {
   }
 }
 
+function installSaveToArchiveButton() {
+  if (!$("companyName") || currentModule === "production") return;
+  const tools = document.querySelector(".preview-tools");
+  if (!tools || $("erpSaveArchiveBtn")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "erpSaveArchiveBtn";
+  btn.className = "erp-archive-save-btn";
+  btn.innerHTML = "🗄️ Save to Archive";
+  btn.title = "Save current document snapshot to searchable Document Archive";
+  btn.addEventListener("click", () => {
+    syncStateFromInputs();
+    syncCompanyStateFromDom();
+    recordDocumentHistory(currentModule);
+    updateShellBadges();
+    showErpToast("Document saved to Archive!", "success");
+  });
+  tools.appendChild(btn);
+}
+
+function applyUrlQueryHandoffs() {
+  let params;
+  try { params = new URLSearchParams(location.search); } catch (e) { return; }
+
+  const archiveId = params.get("archiveId");
+  if (archiveId && $("companyName")) {
+    const rec = (managementData.docHistory || []).find(d => d.id === archiveId);
+    if (rec && rec.snapshot && rec.module === currentModule && moduleData[currentModule]) {
+      moduleData[currentModule] = Object.assign({}, moduleData[currentModule], JSON.parse(JSON.stringify(rec.snapshot)));
+      normalizeAllItems();
+      syncModuleInputsToState();
+      renderItems();
+      if (currentModule === "attendance") renderAttendanceEditors();
+      updatePreview();
+      showErpToast(`Restored ${rec.number || currentModule} from Document Archive`, "info");
+    }
+  }
+
+  if (params.get("reorderPo") === "1" && currentModule === "purchaseOrder") {
+    try {
+      const raw = sessionStorage.getItem("erpPendingReorderPo");
+      if (raw) {
+        sessionStorage.removeItem("erpPendingReorderPo");
+        const items = JSON.parse(raw);
+        if (Array.isArray(items) && items.length) {
+          moduleData.purchaseOrder.items = items;
+          moduleData.purchaseOrder.date = getTodayIso();
+          syncModuleInputsToState();
+          renderItems();
+          updatePreview();
+          saveData();
+          showErpToast(`Loaded ${items.length} low-stock reorder item(s) into PO.`, "success");
+        }
+      }
+    } catch (e) {}
+  }
+
+  const hrEmpId = params.get("hrEmp");
+  if (hrEmpId && currentModule === "salary") {
+    const emp = (managementData.hrEmployees || []).find(e => e.id === hrEmpId || e.empId === hrEmpId);
+    if (emp) {
+      applyEmployeeToSalarySlip(emp);
+    }
+  }
+}
+
+function getHrAttendanceStatsForEmp(emp) {
+  const attStaff = (moduleData.attendance && Array.isArray(moduleData.attendance.staff)) ? moduleData.attendance.staff : [];
+  const workDays = Math.max(1, Number((moduleData.attendance && moduleData.attendance.workDays) || 26));
+  const match = attStaff.find(s => String(s.name || "").trim().toLowerCase() === String(emp.name || "").trim().toLowerCase());
+  const leaves = (managementData.hrLeaves || []).filter(l => l.empId === emp.id && l.status === "Approved");
+  const unpaidLeaveDays = leaves.filter(l => l.type === "Unpaid Leave").reduce((s, l) => s + (Number(l.days) || 0), 0);
+  const extraOtHrs = leaves.filter(l => l.type === "Overtime").reduce((s, l) => s + (Number(l.hours) || 0), 0);
+
+  const present = match ? (Number(match.present) || 0) : workDays;
+  const absent = match ? (Number(match.absent) || 0) : 0;
+  const otHours = (match ? (Number(match.ot) || 0) : 0) + extraOtHrs;
+  const totalUnpaidDays = absent + unpaidLeaveDays;
+  const perDayBasic = (Number(emp.basic) || 0) / workDays;
+  const absenceDeduction = Math.round(perDayBasic * totalUnpaidDays);
+  const overtimePay = Math.round(otHours * (Number(emp.otRate) || 0));
+  return { workDays, present, absent, unpaidLeaveDays, totalUnpaidDays, otHours, absenceDeduction, overtimePay };
+}
+
+function applyEmployeeToSalarySlip(emp) {
+  if (!emp || !moduleData.salary) return;
+  const stats = getHrAttendanceStatsForEmp(emp);
+  const m = moduleData.salary;
+  m.empName = emp.name || "";
+  m.empId = emp.empId || "";
+  m.designation = emp.designation || "";
+  m.dept = emp.dept || "";
+  m.doj = emp.doj || "";
+  m.bankAc = emp.bankAc || "";
+  m.basic = Number(emp.basic) || 0;
+  m.hra = Number(emp.hra) || 0;
+  m.conveyance = Number(emp.conveyance) || 0;
+  m.medical = Number(emp.medical) || 0;
+  m.special = Number(emp.special) || 0;
+  m.overtime = stats.overtimePay;
+  m.otherDeduct = stats.absenceDeduction;
+  if (!m.payDate) m.payDate = getTodayIso();
+  if (!m.month) m.month = getTodayIso().slice(0, 7);
+  if (stats.totalUnpaidDays > 0 || stats.otHours > 0) {
+    m.terms = `Auto-calculated with Attendance: ${stats.present}/${stats.workDays} Present, ${stats.totalUnpaidDays} Unpaid/Absent day(s) deducted, ${stats.otHours} OT hrs included.`;
+  }
+  syncModuleInputsToState();
+  updatePreview();
+  saveData();
+  showErpToast(`Loaded ${emp.name} (${stats.otHours} OT hrs, Rs. ${money(stats.absenceDeduction)} absence deduct).`, "success");
+}
+
+function initHrHelpersOnDocPages() {
+  if (currentModule === "attendance" && $("panel-attendance")) {
+    if (!$("attSyncHrBtn")) {
+      const addBtn = $("addAttStaffBtn");
+      if (addBtn) {
+        const syncBtn = document.createElement("button");
+        syncBtn.type = "button";
+        syncBtn.id = "attSyncHrBtn";
+        syncBtn.className = "btn-secondary";
+        syncBtn.style.marginTop = "6px";
+        syncBtn.textContent = "🔄 Sync Staff from HR Directory";
+        syncBtn.addEventListener("click", () => {
+          const emps = (managementData.hrEmployees || []).filter(e => e.status !== "Inactive");
+          if (!emps.length) { showErpToast("HR Directory mein koi active employee nahi mila.", "warn"); return; }
+          const workDays = Math.max(1, Number(moduleData.attendance.workDays || 26));
+          const existing = moduleData.attendance.staff || [];
+          moduleData.attendance.staff = emps.map(e => {
+            const old = existing.find(s => String(s.name || "").trim().toLowerCase() === String(e.name || "").trim().toLowerCase());
+            return old ? Object.assign({}, old, { designation: e.designation || old.designation }) : {
+              name: e.name,
+              designation: e.designation || "Staff",
+              present: workDays,
+              absent: 0,
+              leave: 0,
+              late: 0,
+              ot: 0
+            };
+          });
+          renderAttendanceEditors();
+          updatePreview();
+          saveData();
+          showErpToast(`Synced ${emps.length} employee(s) from HR Directory.`, "success");
+        });
+        addBtn.insertAdjacentElement("afterend", syncBtn);
+      }
+    }
+  }
+
+  if (currentModule === "salary" && $("panel-salary")) {
+    if (!$("salaryHrLoaderWrap")) {
+      const panel = $("panel-salary");
+      const wrap = document.createElement("div");
+      wrap.id = "salaryHrLoaderWrap";
+      wrap.style.cssText = "background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;margin-bottom:12px;";
+      const emps = managementData.hrEmployees || [];
+      wrap.innerHTML = `
+        <label style="margin-top:0;color:#1e40af;font-weight:800;font-size:11.5px;">🧑‍💼 AUTO-FILL FROM HR &amp; ATTENDANCE</label>
+        <div style="display:flex;gap:6px;margin-top:4px;">
+          <select id="salaryHrEmpSelect" style="margin:0;flex:1;">
+            <option value="">-- Select HR Employee --</option>
+            ${emps.map(e => `<option value="${safeText(e.id)}">${safeText(e.name)} (${safeText(e.empId || e.designation || "")})</option>`).join("")}
+          </select>
+          <button type="button" id="salaryHrLoadBtn" style="width:auto;margin:0;padding:7px 12px;font-size:12px;">Auto-Calc</button>
+        </div>
+      `;
+      const firstHr = panel.querySelector("h3");
+      if (firstHr) firstHr.insertAdjacentElement("afterend", wrap);
+      $("salaryHrLoadBtn").addEventListener("click", () => {
+        const id = $("salaryHrEmpSelect").value;
+        const emp = (managementData.hrEmployees || []).find(e => e.id === id);
+        if (!emp) { showErpToast("Pehle HR Employee select karein.", "warn"); return; }
+        applyEmployeeToSalarySlip(emp);
+      });
+    }
+  }
+}
+
+function initInventorySmartUpgrades() {
+  if (currentModule !== "inventory" || !$("invTableBody")) return;
+  const renderSmart = () => {
+    const items = managementData.inventory || [];
+    const lowItems = items.filter(it => (Number(it.qty) || 0) <= (Number(it.reorderLevel) || 0));
+    const reorderBody = $("invReorderBody");
+    if (reorderBody) {
+      reorderBody.innerHTML = lowItems.length ? lowItems.map(it => {
+        const cur = Number(it.qty) || 0;
+        const min = Number(it.reorderLevel) || 0;
+        const suggestQty = Math.max(1, (min * 2) - cur);
+        const estCost = suggestQty * (Number(it.costPrice) || 0);
+        return `
+          <tr>
+            <td><strong>${safeText(it.sku)}</strong></td>
+            <td><strong>${safeText(it.name)}</strong><div style="font-size:11px;color:#64748b;">${safeText(it.category || "General")}</div></td>
+            <td><span class="badge-pill badge-low">${fmtQty(cur)} ${safeText(it.unit)}</span></td>
+            <td>${fmtQty(min)} ${safeText(it.unit)}</td>
+            <td><strong style="color:#0284c7;">+${fmtQty(suggestQty)} ${safeText(it.unit)}</strong></td>
+            <td>Rs. ${money(estCost)}</td>
+            <td class="no-print-mgmt">
+              <button type="button" class="btn-xs btn-success" data-reorder-single="${safeText(it.id)}">Create PO</button>
+            </td>
+          </tr>
+        `;
+      }).join("") : `<tr><td colspan="7" style="text-align:center;color:#059669;padding:16px;">✅ All stock items are above their reorder levels!</td></tr>`;
+    }
+
+    const purBody = $("invPurchaseHistoryBody");
+    if (purBody) {
+      const ph = managementData.purchaseHistory || [];
+      purBody.innerHTML = ph.length ? ph.slice(0, 40).map(p => `
+        <tr>
+          <td>${safeText(p.date || "")}</td>
+          <td><strong>${safeText(p.poNumber || "PO")}</strong></td>
+          <td>${safeText(p.supplierName || "Supplier")}</td>
+          <td>${safeText(p.itemName || "")}</td>
+          <td>${fmtQty(p.qty || 0)} ${safeText(p.unit || "")}</td>
+          <td>Rs. ${money(p.unitCost || 0)}</td>
+          <td><strong>Rs. ${money(p.totalCost || 0)}</strong></td>
+        </tr>
+      `).join("") : `<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:16px;">No purchase history yet. Save or stock-in a Purchase Order to populate history.</td></tr>`;
+    }
+  };
+
+  const origRender = window.renderInventory;
+  window.renderInventory = () => {
+    if (origRender) origRender();
+    renderSmart();
+  };
+  renderSmart();
+
+  const createAllPoBtn = $("invReorderAllPoBtn");
+  if (createAllPoBtn && !createAllPoBtn.dataset.bound) {
+    createAllPoBtn.dataset.bound = "1";
+    createAllPoBtn.addEventListener("click", () => {
+      const lowItems = (managementData.inventory || []).filter(it => (Number(it.qty) || 0) <= (Number(it.reorderLevel) || 0));
+      if (!lowItems.length) { showErpToast("Koi low-stock item reorder ke liye nahi hai.", "info"); return; }
+      const poItems = lowItems.map(it => {
+        const suggestQty = Math.max(1, (Number(it.reorderLevel || 0) * 2) - (Number(it.qty) || 0));
+        return {
+          description: it.name,
+          unit: it.unit || "Pcs",
+          unitQty: 1,
+          itemQty: suggestQty,
+          calcMode: "manual",
+          rate: Number(it.costPrice) || 0
+        };
+      });
+      sessionStorage.setItem("erpPendingReorderPo", JSON.stringify(poItems));
+      location.href = "purchase-order.html?reorderPo=1";
+    });
+  }
+
+  const reorderBody = $("invReorderBody");
+  if (reorderBody && !reorderBody.dataset.bound) {
+    reorderBody.dataset.bound = "1";
+    reorderBody.addEventListener("click", e => {
+      const id = e.target.dataset.reorderSingle;
+      if (!id) return;
+      const it = (managementData.inventory || []).find(x => x.id === id);
+      if (!it) return;
+      const suggestQty = Math.max(1, (Number(it.reorderLevel || 0) * 2) - (Number(it.qty) || 0));
+      sessionStorage.setItem("erpPendingReorderPo", JSON.stringify([{
+        description: it.name,
+        unit: it.unit || "Pcs",
+        unitQty: 1,
+        itemQty: suggestQty,
+        calcMode: "manual",
+        rate: Number(it.costPrice) || 0
+      }]));
+      location.href = "purchase-order.html?reorderPo=1";
+    });
+  }
+}
+
+function initReportsPage() {
+  if (currentModule !== "reports" || !$("repKpiGrid")) return;
+  const renderReports = () => {
+    const range = ($("repRangeSelect") ? $("repRangeSelect").value : "1Y") || "1Y";
+    const series = computeErpFinancialSeries(range);
+    const invVal = (managementData.inventory || []).reduce((s, it) => s + ((Number(it.qty) || 0) * (Number(it.costPrice) || 0)), 0);
+    const invSellVal = (managementData.inventory || []).reduce((s, it) => s + ((Number(it.qty) || 0) * (Number(it.sellPrice) || 0)), 0);
+    const marginPct = series.totalRevenue > 0 ? Math.round((series.netProfit / series.totalRevenue) * 100) : 0;
+
+    $("repKpiGrid").innerHTML = `
+      <div class="kpi-card green"><div class="kpi-label">Total Income</div><div class="kpi-value">Rs. ${money(series.totalRevenue)}</div><div class="kpi-sub">Invoices &amp; Receipts</div></div>
+      <div class="kpi-card red"><div class="kpi-label">Total Expenses</div><div class="kpi-value">Rs. ${money(series.totalExpense)}</div><div class="kpi-sub">Vouchers, Payments &amp; Payroll</div></div>
+      <div class="kpi-card"><div class="kpi-label">Net Profit</div><div class="kpi-value" style="color:${series.netProfit >= 0 ? "#059669" : "#dc2626"};">${series.netProfit < 0 ? "-Rs. " : "Rs. "}${money(Math.abs(series.netProfit))}</div><div class="kpi-sub">${marginPct}% Net Margin</div></div>
+      <div class="kpi-card teal"><div class="kpi-label">Inventory Valuation</div><div class="kpi-value">Rs. ${money(invVal)}</div><div class="kpi-sub">Est. Retail: Rs. ${money(invSellVal)}</div></div>
+    `;
+
+    if ($("repLineChart")) $("repLineChart").innerHTML = buildFinancialSvgChart(series);
+
+    const barBox = $("repBarChart");
+    if (barBox) {
+      const buckets = series.buckets;
+      const maxB = Math.max(1000, ...buckets.flatMap(b => [b.revenue, b.expense]));
+      const W = 560, H = 210, padL = 46, padR = 14, padT = 16, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const groupW = plotW / Math.max(1, buckets.length);
+      const barW = Math.min(20, Math.max(6, groupW * 0.32));
+      const bars = buckets.map((b, i) => {
+        const cx = padL + i * groupW + groupW / 2;
+        const rH = (b.revenue / maxB) * plotH;
+        const eH = (b.expense / maxB) * plotH;
+        return `
+          <rect x="${(cx - barW - 2).toFixed(1)}" y="${(padT + plotH - rH).toFixed(1)}" width="${barW}" height="${rH.toFixed(1)}" rx="3" fill="#0284c7"><title>${safeText(b.label)} Income: Rs. ${money(b.revenue)}</title></rect>
+          <rect x="${(cx + 2).toFixed(1)}" y="${(padT + plotH - eH).toFixed(1)}" width="${barW}" height="${eH.toFixed(1)}" rx="3" fill="#f97316"><title>${safeText(b.label)} Expense: Rs. ${money(b.expense)}</title></rect>
+          <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="10">${safeText(b.label)}</text>
+        `;
+      }).join("");
+      barBox.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="dash-chart-svg">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#cbd5e1" />
+        ${bars}
+      </svg>`;
+    }
+
+    const tbody = $("repComparisonBody");
+    if (tbody) {
+      tbody.innerHTML = series.buckets.slice().reverse().map(b => {
+        const m = b.revenue > 0 ? Math.round((b.profit / b.revenue) * 100) : 0;
+        return `
+          <tr>
+            <td><strong>${safeText(b.label)}</strong></td>
+            <td style="color:#0284c7;font-weight:700;">Rs. ${money(b.revenue)}</td>
+            <td style="color:#ea580c;font-weight:700;">Rs. ${money(b.expense)}</td>
+            <td style="color:${b.profit >= 0 ? "#059669" : "#dc2626"};font-weight:800;">${b.profit < 0 ? "-Rs. " : "Rs. "}${money(Math.abs(b.profit))}</td>
+            <td><span class="badge-pill ${b.profit >= 0 ? "badge-ok" : "badge-low"}">${m}%</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+  };
+
+  if ($("repRangeSelect") && !$("repRangeSelect").dataset.bound) {
+    $("repRangeSelect").dataset.bound = "1";
+    $("repRangeSelect").addEventListener("change", renderReports);
+  }
+  window.renderReportsPage = renderReports;
+  renderReports();
+}
+
+function initArchivePage() {
+  if (currentModule !== "archive" || !$("arcTableBody")) return;
+  const modLabels = {
+    quotation: "Quotation", invoice: "Tax Invoice", proformaInvoice: "Proforma Invoice",
+    purchaseOrder: "Purchase Order", deliveryChallan: "Delivery Challan", fbr: "FBR Invoice",
+    salary: "Salary Slip", expense: "Expense Voucher", receipt: "Cash Receipt",
+    cheque: "Cheque Print", attendance: "Attendance Sheet"
+  };
+
+  const renderArchive = () => {
+    const hist = Array.isArray(managementData.docHistory) ? managementData.docHistory : [];
+    const q = ($("arcSearch") ? $("arcSearch").value : "").trim().toLowerCase();
+    const modFilter = ($("arcModuleFilter") ? $("arcModuleFilter").value : "all") || "all";
+    const fromDate = $("arcFromDate") ? $("arcFromDate").value : "";
+    const toDate = $("arcToDate") ? $("arcToDate").value : "";
+
+    const filtered = hist.filter(d => {
+      if (modFilter !== "all" && d.module !== modFilter) return false;
+      if (fromDate && d.date && d.date < fromDate) return false;
+      if (toDate && d.date && d.date > toDate) return false;
+      if (!q) return true;
+      const hay = `${d.number || ""} ${d.party || ""} ${d.module || ""} ${modLabels[d.module] || ""} ${d.itemsSummary || ""} ${d.status || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if ($("arcTotalCount")) $("arcTotalCount").textContent = String(hist.length);
+    if ($("arcInvCount")) $("arcInvCount").textContent = String(hist.filter(d => d.module === "invoice" || d.module === "fbr").length);
+    if ($("arcQuoteCount")) $("arcQuoteCount").textContent = String(hist.filter(d => d.module === "quotation").length);
+    if ($("arcPoCount")) $("arcPoCount").textContent = String(hist.filter(d => d.module === "purchaseOrder").length);
+
+    $("arcTableBody").innerHTML = filtered.length ? filtered.map(d => {
+      const page = ERP_MODULE_PAGES[d.module] || "index.html";
+      const canRestore = !!d.snapshot;
+      return `
+        <tr>
+          <td><strong>${safeText(d.number || "-")}</strong></td>
+          <td><span class="badge-pill badge-ok">${safeText(modLabels[d.module] || d.module)}</span></td>
+          <td>${safeText(d.date || "-")}</td>
+          <td><strong>${safeText(d.party || "Customer / Party")}</strong>${d.itemsSummary ? `<div style="font-size:11px;color:#64748b;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${safeText(d.itemsSummary)}</div>` : ""}</td>
+          <td><strong>Rs. ${money(d.total || 0)}</strong></td>
+          <td><span class="badge-pill ${d.status === "PAID" || d.status === "APPROVED" ? "badge-ok" : "badge-warn"}">${safeText(d.status || "SAVED")}</span></td>
+          <td class="no-print-mgmt" style="white-space:nowrap;">
+            ${canRestore ? `<a href="${page}?archiveId=${encodeURIComponent(d.id)}" class="btn-xs btn-success" style="text-decoration:none;display:inline-block;">Open &amp; Edit</a>` : `<a href="${page}" class="btn-xs" style="text-decoration:none;display:inline-block;">Open Module</a>`}
+            <button type="button" class="btn-xs btn-secondary" data-arc-view="${safeText(d.id)}">View</button>
+            <button type="button" class="btn-xs btn-danger" data-arc-del="${safeText(d.id)}">Del</button>
+          </td>
+        </tr>
+      `;
+    }).join("") : `<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">No archived documents match your filter. Use Print / Save PDF or "Save to Archive" inside any document module.</td></tr>`;
+  };
+
+  ["arcSearch", "arcModuleFilter", "arcFromDate", "arcToDate"].forEach(id => {
+    const el = $(id);
+    if (el && !el.dataset.bound) {
+      el.dataset.bound = "1";
+      el.addEventListener("input", renderArchive);
+      el.addEventListener("change", renderArchive);
+    }
+  });
+
+  if ($("arcTableBody") && !$("arcTableBody").dataset.bound) {
+    $("arcTableBody").dataset.bound = "1";
+    $("arcTableBody").addEventListener("click", e => {
+      const viewId = e.target.dataset.arcView;
+      const delId = e.target.dataset.arcDel;
+      if (viewId) {
+        const rec = (managementData.docHistory || []).find(d => d.id === viewId);
+        if (!rec) return;
+        const body = $("arcPreviewBody");
+        if (body) {
+          const items = rec.snapshot && Array.isArray(rec.snapshot.items) ? rec.snapshot.items : [];
+          body.innerHTML = `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;font-size:13px;">
+              <div><strong>Document #:</strong> ${safeText(rec.number)}</div>
+              <div><strong>Module:</strong> ${safeText(modLabels[rec.module] || rec.module)}</div>
+              <div><strong>Date:</strong> ${safeText(rec.date)}</div>
+              <div><strong>Party:</strong> ${safeText(rec.party || "-")}</div>
+              <div><strong>Status:</strong> ${safeText(rec.status || "SAVED")}</div>
+              <div><strong>Total:</strong> Rs. ${money(rec.total || 0)}</div>
+            </div>
+            ${items.length ? `<table class="mgmt-table"><thead><tr><th>Description</th><th>Unit</th><th>Qty</th><th>Rate</th></tr></thead><tbody>${items.map(it => `<tr><td>${safeText(it.description)}</td><td>${safeText(it.unit)}</td><td>${fmtQty(getItemCalculation(it).qty)}</td><td>Rs. ${money(it.rate)}</td></tr>`).join("")}</tbody></table>` : `<p style="font-size:12.5px;color:#64748b;">${safeText(rec.itemsSummary || "Summary saved for this document.")}</p>`}
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+              ${rec.snapshot ? `<a href="${ERP_MODULE_PAGES[rec.module]}?archiveId=${encodeURIComponent(rec.id)}" class="dash-qa-btn primary" style="background:#174a83;">Open &amp; Edit Document →</a>` : ""}
+            </div>
+          `;
+          $("arcPreviewModal").classList.add("open");
+        }
+      } else if (delId) {
+        const rec = (managementData.docHistory || []).find(d => d.id === delId);
+        if (!rec || !confirm(`Move ${rec.number} to Recycle Bin?`)) return;
+        moveToRecycleBin("docHistory", `Archive: ${rec.number} (${rec.party || rec.module})`, rec);
+        managementData.docHistory = managementData.docHistory.filter(d => d.id !== delId);
+        writeStorageState(true);
+        renderArchive();
+      }
+    });
+  }
+
+  window.renderArchivePage = renderArchive;
+  renderArchive();
+}
+
+function initHrPage() {
+  if (currentModule !== "hr" || !$("hrEmpTableBody")) return;
+  let editingEmpId = "";
+  if ($("hrLeaveDate") && !$("hrLeaveDate").value) $("hrLeaveDate").value = getTodayIso();
+
+  const clearEmpForm = () => {
+    editingEmpId = "";
+    ["hrEmpCode", "hrEmpName", "hrEmpDesig", "hrEmpDept", "hrEmpBank", "hrEmpBasic", "hrEmpHra", "hrEmpConv", "hrEmpMed", "hrEmpOtRate"].forEach(id => {
+      if ($(id)) $(id).value = id.includes("Basic") ? "30000" : id.includes("OtRate") ? "250" : (id.includes("Hra") || id.includes("Conv") || id.includes("Med")) ? "0" : "";
+    });
+    if ($("hrEmpSaveBtn")) $("hrEmpSaveBtn").textContent = "+ Add Employee";
+    if ($("hrEmpCancelBtn")) $("hrEmpCancelBtn").classList.add("hidden");
+  };
+
+  const renderHr = () => {
+    const emps = managementData.hrEmployees || [];
+    const leaves = managementData.hrLeaves || [];
+    const q = ($("hrSearch") ? $("hrSearch").value : "").trim().toLowerCase();
+
+    let totalPayroll = 0, totalOtPay = 0, totalDeduct = 0;
+    const rows = emps.map(e => {
+      const stats = getHrAttendanceStatsForEmp(e);
+      const gross = (Number(e.basic) || 0) + (Number(e.hra) || 0) + (Number(e.conveyance) || 0) + (Number(e.medical) || 0) + (Number(e.special) || 0) + stats.overtimePay;
+      const net = Math.max(0, gross - stats.absenceDeduction);
+      totalPayroll += net;
+      totalOtPay += stats.overtimePay;
+      totalDeduct += stats.absenceDeduction;
+      return { e, stats, gross, net };
+    });
+
+    if ($("hrKpiStaff")) $("hrKpiStaff").textContent = String(emps.length);
+    if ($("hrKpiPayroll")) $("hrKpiPayroll").textContent = "Rs. " + money(totalPayroll);
+    if ($("hrKpiOt")) $("hrKpiOt").textContent = "Rs. " + money(totalOtPay);
+    if ($("hrKpiLeaves")) $("hrKpiLeaves").textContent = String(leaves.length);
+
+    const filtered = rows.filter(r => !q || `${r.e.empId} ${r.e.name} ${r.e.designation} ${r.e.dept}`.toLowerCase().includes(q));
+    $("hrEmpTableBody").innerHTML = filtered.length ? filtered.map(({ e, stats, net }) => `
+      <tr>
+        <td><strong>${safeText(e.empId || "-")}</strong></td>
+        <td><strong>${safeText(e.name)}</strong><div style="font-size:11px;color:#64748b;">${safeText(e.designation || "")} • ${safeText(e.dept || "General")}</div></td>
+        <td>Rs. ${money(e.basic || 0)}<div style="font-size:11px;color:#64748b;">Allow: Rs. ${money((Number(e.hra) || 0) + (Number(e.conveyance) || 0) + (Number(e.medical) || 0))}</div></td>
+        <td>${stats.present}/${stats.workDays} days<div style="font-size:11px;color:#64748b;">OT: ${stats.otHours}h (+Rs. ${money(stats.overtimePay)})</div></td>
+        <td><strong style="color:#059669;">Rs. ${money(net)}</strong>${stats.absenceDeduction ? `<div style="font-size:11px;color:#dc2626;">-Rs. ${money(stats.absenceDeduction)}</div>` : ""}</td>
+        <td class="no-print-mgmt" style="white-space:nowrap;">
+          <a href="salary-slip.html?hrEmp=${encodeURIComponent(e.id)}" class="btn-xs btn-success" style="text-decoration:none;display:inline-block;">Salary Slip</a>
+          <button type="button" class="btn-xs" data-hr-edit="${safeText(e.id)}">Edit</button>
+          <button type="button" class="btn-xs btn-danger" data-hr-del="${safeText(e.id)}">Del</button>
+        </td>
+      </tr>
+    `).join("") : `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">No employees found.</td></tr>`;
+
+    if ($("hrLeaveEmpSelect")) {
+      const prev = $("hrLeaveEmpSelect").value;
+      $("hrLeaveEmpSelect").innerHTML = emps.map(e => `<option value="${safeText(e.id)}" ${e.id === prev ? "selected" : ""}>${safeText(e.name)} (${safeText(e.empId || "")})</option>`).join("");
+    }
+
+    if ($("hrLeaveTableBody")) {
+      $("hrLeaveTableBody").innerHTML = leaves.length ? leaves.slice(0, 30).map(l => `
+        <tr>
+          <td>${safeText(l.date || "")}</td>
+          <td><strong>${safeText(l.empName || "")}</strong></td>
+          <td><span class="badge-pill ${l.type === "Overtime" ? "badge-ok" : "badge-warn"}">${safeText(l.type)}</span></td>
+          <td>${l.type === "Overtime" ? `${l.hours || 0} hrs` : `${l.days || 1} day(s)`}</td>
+          <td><span class="badge-pill ${l.status === "Approved" ? "badge-ok" : "badge-warn"}">${safeText(l.status || "Approved")}</span></td>
+          <td class="no-print-mgmt"><button type="button" class="btn-xs btn-danger" data-leave-del="${safeText(l.id)}">Del</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:14px;">No leaves or overtime entries logged yet.</td></tr>`;
+    }
+  };
+
+  if ($("hrEmpSaveBtn") && !$("hrEmpSaveBtn").dataset.bound) {
+    $("hrEmpSaveBtn").dataset.bound = "1";
+    $("hrEmpSaveBtn").addEventListener("click", () => {
+      const name = ($("hrEmpName").value || "").trim();
+      if (!name) { showErpToast("Employee name zaroori hai.", "warn"); return; }
+      const obj = {
+        id: editingEmpId || ("emp_" + Date.now()),
+        empId: ($("hrEmpCode").value || "").trim() || getSequenceNumber("EMP"),
+        name,
+        designation: ($("hrEmpDesig").value || "").trim() || "Staff",
+        dept: ($("hrEmpDept").value || "").trim() || "General",
+        doj: getTodayIso(),
+        bankAc: ($("hrEmpBank").value || "").trim(),
+        basic: Math.max(0, Number($("hrEmpBasic").value) || 0),
+        hra: Math.max(0, Number($("hrEmpHra").value) || 0),
+        conveyance: Math.max(0, Number($("hrEmpConv").value) || 0),
+        medical: Math.max(0, Number($("hrEmpMed").value) || 0),
+        special: 0,
+        otRate: Math.max(0, Number($("hrEmpOtRate").value) || 0),
+        leaveQuota: 2,
+        status: "Active"
+      };
+      if (!Array.isArray(managementData.hrEmployees)) managementData.hrEmployees = [];
+      if (editingEmpId) {
+        const idx = managementData.hrEmployees.findIndex(x => x.id === editingEmpId);
+        if (idx !== -1) managementData.hrEmployees[idx] = Object.assign({}, managementData.hrEmployees[idx], obj);
+      } else {
+        managementData.hrEmployees.unshift(obj);
+      }
+      logErpActivity("HR Employee Saved", `${obj.name} (${obj.empId})`, "hr.html", "success");
+      writeStorageState(true);
+      clearEmpForm();
+      renderHr();
+      showErpToast("Employee saved to HR Directory.", "success");
+    });
+  }
+  if ($("hrEmpCancelBtn")) $("hrEmpCancelBtn").onclick = clearEmpForm;
+  if ($("hrSearch")) $("hrSearch").oninput = renderHr;
+
+  if ($("hrLeaveSaveBtn") && !$("hrLeaveSaveBtn").dataset.bound) {
+    $("hrLeaveSaveBtn").dataset.bound = "1";
+    $("hrLeaveSaveBtn").addEventListener("click", () => {
+      const empId = $("hrLeaveEmpSelect") ? $("hrLeaveEmpSelect").value : "";
+      const emp = (managementData.hrEmployees || []).find(e => e.id === empId);
+      if (!emp) { showErpToast("Pehle employee select karein.", "warn"); return; }
+      const type = $("hrLeaveType").value || "Paid Leave";
+      const qty = Math.max(0.5, Number($("hrLeaveQty").value) || 1);
+      if (!Array.isArray(managementData.hrLeaves)) managementData.hrLeaves = [];
+      managementData.hrLeaves.unshift({
+        id: "lv_" + Date.now(),
+        empId: emp.id,
+        empName: emp.name,
+        date: $("hrLeaveDate").value || getTodayIso(),
+        type,
+        days: type === "Overtime" ? 0 : qty,
+        hours: type === "Overtime" ? qty : 0,
+        status: $("hrLeaveStatus").value || "Approved",
+        notes: ($("hrLeaveNotes").value || "").trim()
+      });
+      writeStorageState(true);
+      renderHr();
+      showErpToast(`${type} logged for ${emp.name}.`, "success");
+    });
+  }
+
+  $("hrEmpTableBody").addEventListener("click", e => {
+    const editId = e.target.dataset.hrEdit;
+    const delId = e.target.dataset.hrDel;
+    if (editId) {
+      const emp = (managementData.hrEmployees || []).find(x => x.id === editId);
+      if (!emp) return;
+      editingEmpId = emp.id;
+      $("hrEmpCode").value = emp.empId || "";
+      $("hrEmpName").value = emp.name || "";
+      $("hrEmpDesig").value = emp.designation || "";
+      $("hrEmpDept").value = emp.dept || "";
+      $("hrEmpBank").value = emp.bankAc || "";
+      $("hrEmpBasic").value = emp.basic || 0;
+      $("hrEmpHra").value = emp.hra || 0;
+      $("hrEmpConv").value = emp.conveyance || 0;
+      $("hrEmpMed").value = emp.medical || 0;
+      $("hrEmpOtRate").value = emp.otRate || 0;
+      $("hrEmpSaveBtn").textContent = "Update Employee";
+      $("hrEmpCancelBtn").classList.remove("hidden");
+    } else if (delId) {
+      const emp = (managementData.hrEmployees || []).find(x => x.id === delId);
+      if (!emp || !confirm(`Move ${emp.name} to Recycle Bin?`)) return;
+      moveToRecycleBin("hrEmployees", `HR Staff: ${emp.name}`, emp);
+      managementData.hrEmployees = managementData.hrEmployees.filter(x => x.id !== delId);
+      writeStorageState(true);
+      renderHr();
+    }
+  });
+
+  if ($("hrLeaveTableBody")) {
+    $("hrLeaveTableBody").addEventListener("click", e => {
+      const delId = e.target.dataset.leaveDel;
+      if (!delId) return;
+      const lv = (managementData.hrLeaves || []).find(x => x.id === delId);
+      if (!lv) return;
+      moveToRecycleBin("hrLeaves", `HR Log: ${lv.empName} (${lv.type})`, lv);
+      managementData.hrLeaves = managementData.hrLeaves.filter(x => x.id !== delId);
+      writeStorageState(true);
+      renderHr();
+    });
+  }
+
+  window.renderHrPage = renderHr;
+  renderHr();
+}
+
 function initPage() {
   bindResetControls();
   loadData();
+  if (companyState && companyState.brandColor) {
+    document.documentElement.style.setProperty("--primary", companyState.brandColor);
+  }
   normalizeAllItems();
   initCounters();
   if ($("companyName")) {
@@ -5031,16 +6443,22 @@ function initPage() {
     renderItems();
     updatePreview();
     bindEditorEvents();
+    applyUrlQueryHandoffs();
+    initHrHelpersOnDocPages();
   } else {
-
     renderExecutiveDashboard();
     initInventoryPage();
+    initInventorySmartUpgrades();
     initAccountsPage();
     initCrmPage();
+    initReportsPage();
+    initArchivePage();
+    initHrPage();
   }
   window.addEventListener("beforeprint", () => { if ($("companyName")) recordDocumentHistory(); });
   injectEnterpriseShell();
   installPrintPreviewTool();
+  installSaveToArchiveButton();
   installPdfCorrectionTool();
   erpPendingRestorePromise = restorePendingErpPdf();
   registerPwaShell();

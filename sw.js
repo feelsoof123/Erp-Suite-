@@ -1,10 +1,18 @@
-const CACHE_NAME = "erp-suite-legacy-v2";
+const CACHE_NAME = "erp-suite-v2.7";
 const CORE_ASSETS = [
   "./",
   "./index.html",
+  "./reports.html",
+  "./archive.html",
+  "./hr.html",
   "./erp-style.css",
   "./erp-core.js",
   "./manifest.json",
+  "./favicon.png",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./apple-touch-icon.png",
+  "./404.html",
   "./quotation.html",
   "./invoice.html",
   "./proforma-invoice.html",

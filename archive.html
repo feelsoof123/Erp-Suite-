@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Document Archive | Enterprise Business Document ERP Suite</title>
+<meta name="description" content="Searchable history of saved, printed, and converted invoices, quotations, purchase orders, receipts, and HR slips.">
+<meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
+<meta name="theme-color" content="#0f172a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Enterprise Business Document ERP Suite">
+<meta property="og:title" content="Document Archive | Enterprise Business Document ERP Suite">
+<meta property="og:description" content="Searchable history of saved, printed, and converted business documents.">
+<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/archive.html">
+<meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Document Archive | Enterprise Business Document ERP Suite">
+<meta name="twitter:description" content="Searchable history of saved, printed, and converted business documents.">
+<meta name="twitter:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23174a83'/%3E%3Cpath d='M28 24h44v14H28zm0 20h44v8H28zm0 15h28v8H28z' fill='%23ffffff'/%3E%3Ccircle cx='70' cy='67' r='14' fill='%23059669'/%3E%3Cpath d='M64 67l4 4 8-8' stroke='%23ffffff' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="erp-style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand-title">
+    <h2><a href="index.html">Searchable Document Archive</a></h2>
+    <span class="badge-pro">History &amp; Snapshots</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <a href="index.html" class="github-badge-link">🏠 Dashboard</a>
+    <button type="button" onclick="openErpSettingsModal()" style="background:#1e293b;border:1px solid #334155;">⚙️ Settings</button>
+  </div>
+</header>
+
+<main class="mgmt-container">
+  <div class="mgmt-header-bar">
+    <div>
+      <h1>🗄️ Document Archive</h1>
+      <p>Searchable history of saved, printed, and converted invoices, quotations, purchase orders, receipts, and HR slips.</p>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Archived Docs</div>
+      <div class="kpi-value" id="arcTotalCount">0</div>
+      <div class="kpi-sub">All modules combined</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Tax &amp; FBR Invoices</div>
+      <div class="kpi-value" id="arcInvCount">0</div>
+      <div class="kpi-sub">Archived sales invoices</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-label">Quotations</div>
+      <div class="kpi-value" id="arcQuoteCount">0</div>
+      <div class="kpi-sub">Saved estimates</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Purchase Orders</div>
+      <div class="kpi-value" id="arcPoCount">0</div>
+      <div class="kpi-sub">Vendor purchase orders</div>
+    </div>
+  </div>
+
+  <section class="mgmt-card">
+    <div class="mgmt-toolbar" style="flex-wrap:wrap;">
+      <input id="arcSearch" placeholder="Search by doc #, customer, vendor, item description, status..." style="flex:2;min-width:220px;">
+      <select id="arcModuleFilter" style="min-width:160px;">
+        <option value="all">All Document Types</option>
+        <option value="invoice">Tax Invoice</option>
+        <option value="quotation">Quotation</option>
+        <option value="purchaseOrder">Purchase Order</option>
+        <option value="proformaInvoice">Proforma Invoice</option>
+        <option value="deliveryChallan">Delivery Challan</option>
+        <option value="fbr">FBR Tax Invoice</option>
+        <option value="salary">Salary Slip</option>
+        <option value="expense">Expense Voucher</option>
+        <option value="receipt">Cash Receipt</option>
+        <option value="cheque">Cheque Print</option>
+        <option value="attendance">Attendance Sheet</option>
+      </select>
+      <input type="date" id="arcFromDate" title="From Date" style="width:auto;">
+      <input type="date" id="arcToDate" title="To Date" style="width:auto;">
+    </div>
+
+    <div class="mgmt-table-wrap">
+      <table class="mgmt-table">
+        <thead>
+          <tr>
+            <th>Doc #</th>
+            <th>Module</th>
+            <th>Date</th>
+            <th>Party &amp; Items</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th class="no-print-mgmt">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="arcTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div class="erp-modal-overlay" id="arcPreviewModal">
+  <div class="erp-modal-box">
+    <div class="erp-modal-header">
+      <h3>📄 Archived Document Snapshot</h3>
+      <button type="button" class="erp-modal-close" onclick="document.getElementById('arcPreviewModal').classList.remove('open')">✕</button>
+    </div>
+    <div class="erp-modal-body" id="arcPreviewBody"></div>
+  </div>
+</div>
+
+<script>window.ACTIVE_MODULE = "archive";</script>
+<script src="erp-core.js"></script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Business Analytics &amp; Reports | Enterprise ERP Suite</title>
+<meta name="description" content="Live income, expenses, profit margins, monthly comparison, and inventory valuation across your ERP records.">
+<meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
+<meta name="theme-color" content="#0f172a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Enterprise Business Document ERP Suite">
+<meta property="og:title" content="Business Analytics &amp; Reports | Enterprise ERP Suite">
+<meta property="og:description" content="Live income, expenses, profit margins, monthly comparison, and inventory valuation.">
+<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/reports.html">
+<meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Business Analytics &amp; Reports | Enterprise ERP Suite">
+<meta name="twitter:description" content="Live income, expenses, profit margins, monthly comparison, and inventory valuation.">
+<meta name="twitter:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23174a83'/%3E%3Cpath d='M28 24h44v14H28zm0 20h44v8H28zm0 15h28v8H28z' fill='%23ffffff'/%3E%3Ccircle cx='70' cy='67' r='14' fill='%23059669'/%3E%3Cpath d='M64 67l4 4 8-8' stroke='%23ffffff' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="erp-style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand-title">
+    <h2><a href="index.html">Business Analytics &amp; Reports</a></h2>
+    <span class="badge-pro">Live Financials</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <a href="index.html" class="github-badge-link">🏠 Dashboard</a>
+    <button type="button" onclick="openErpSettingsModal()" style="background:#1e293b;border:1px solid #334155;">⚙️ Settings</button>
+  </div>
+</header>
+
+<main class="mgmt-container">
+  <div class="mgmt-header-bar">
+    <div>
+      <h1>📈 Business Analytics &amp; Graphical Reports</h1>
+      <p>Live income, expenses, profit margins, monthly comparison, and inventory valuation across your ERP records.</p>
+    </div>
+    <div class="no-print-mgmt" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select id="repRangeSelect" style="width:auto;margin:0;">
+        <option value="30D">Last 30 Days</option>
+        <option value="3M">Last 3 Months</option>
+        <option value="6M">Last 6 Months</option>
+        <option value="1Y" selected>Last 12 Months</option>
+      </select>
+      <button type="button" class="print-btn" onclick="window.print()" style="width:auto;margin:0;">🖨️ Print Report</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid" id="repKpiGrid"></div>
+
+  <div class="dash-two-col" style="margin-top:16px;">
+    <section class="dash-analytics-card">
+      <div class="dash-analytics-head">
+        <h3>Income vs Expenses vs Profit Trend</h3>
+        <div class="dash-analytics-legend">
+          <span><i class="dot" style="background:#38bdf8;"></i> Income</span>
+          <span><i class="dot" style="background:#f59e0b;"></i> Expenses</span>
+          <span><i class="dot" style="background:#34d399;"></i> Profit</span>
+        </div>
+      </div>
+      <div id="repLineChart"></div>
+    </section>
+
+    <section class="mgmt-card" style="margin:0;">
+      <h3>Monthly Comparison (Income vs Expense)</h3>
+      <div id="repBarChart"></div>
+      <div style="display:flex;gap:16px;font-size:12px;color:#475569;margin-top:8px;">
+        <span><i class="dot" style="background:#0284c7;"></i> Income</span>
+        <span><i class="dot" style="background:#f97316;"></i> Expenses</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="mgmt-card" style="margin-top:18px;">
+    <h3>Period-by-Period Financial Breakdown</h3>
+    <div class="mgmt-table-wrap">
+      <table class="mgmt-table">
+        <thead>
+          <tr>
+            <th>Period</th>
+            <th>Income (Rs.)</th>
+            <th>Expenses (Rs.)</th>
+            <th>Net Profit / Loss (Rs.)</th>
+            <th>Margin %</th>
+          </tr>
+        </thead>
+        <tbody id="repComparisonBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>window.ACTIVE_MODULE = "reports";</script>
+<script src="erp-core.js"></script>
+</body>
+</html>

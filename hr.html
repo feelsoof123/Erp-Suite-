@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HR &amp; Payroll Management | Enterprise ERP Suite</title>
+<meta name="description" content="Integrated HR employee directory, attendance tracking, leave/overtime logs, and 1-click payroll salary slips.">
+<meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
+<meta name="theme-color" content="#0f172a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Enterprise Business Document ERP Suite">
+<meta property="og:title" content="HR &amp; Payroll Management | Enterprise ERP Suite">
+<meta property="og:description" content="Integrated HR employee directory, attendance tracking, and payroll salary slips.">
+<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/hr.html">
+<meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HR &amp; Payroll Management | Enterprise ERP Suite">
+<meta name="twitter:description" content="Integrated HR employee directory, attendance tracking, and payroll salary slips.">
+<meta name="twitter:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23174a83'/%3E%3Cpath d='M28 24h44v14H28zm0 20h44v8H28zm0 15h28v8H28z' fill='%23ffffff'/%3E%3Ccircle cx='70' cy='67' r='14' fill='%23059669'/%3E%3Cpath d='M64 67l4 4 8-8' stroke='%23ffffff' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="erp-style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand-title">
+    <h2><a href="index.html">HR, Attendance &amp; Payroll Management</a></h2>
+    <span class="badge-pro">Integrated HR</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <a href="index.html" class="github-badge-link">🏠 Dashboard</a>
+    <a href="attendance-sheet.html" class="github-badge-link">📅 Attendance Sheet</a>
+    <a href="salary-slip.html" class="github-badge-link">👨‍💼 Salary Slip</a>
+  </div>
+</header>
+
+<main class="mgmt-container">
+  <div class="mgmt-header-bar">
+    <div>
+      <h1>🧑‍💼 HR Management &amp; Payroll Calculator</h1>
+      <p>Manage employee records, leaves, overtime hours, and auto-calculated net salaries synced with Attendance &amp; Salary Slip.</p>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Active Staff</div>
+      <div class="kpi-value" id="hrKpiStaff">0</div>
+      <div class="kpi-sub">Registered employees</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Est. Monthly Payroll</div>
+      <div class="kpi-value" id="hrKpiPayroll">Rs. 0.00</div>
+      <div class="kpi-sub">Net payable after OT &amp; deductions</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-label">Total Overtime Pay</div>
+      <div class="kpi-value" id="hrKpiOt">Rs. 0.00</div>
+      <div class="kpi-sub">From Attendance + OT Logs</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Leaves &amp; OT Logs</div>
+      <div class="kpi-value" id="hrKpiLeaves">0</div>
+      <div class="kpi-sub">Tracked HR entries</div>
+    </div>
+  </div>
+
+  <div class="mgmt-split">
+    <section class="mgmt-card mgmt-form-panel">
+      <h3>Add / Update Employee</h3>
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;"><label>Employee ID</label><input id="hrEmpCode" placeholder="Auto (EMP-004)"></div>
+        <div style="flex:1;"><label>Department</label><input id="hrEmpDept" placeholder="Sales / Accounts"></div>
+      </div>
+      <label>Full Name</label>
+      <input id="hrEmpName" placeholder="Employee Full Name">
+      <label>Designation</label>
+      <input id="hrEmpDesig" placeholder="Accountant / Technician">
+      <label>Bank Account / IBAN</label>
+      <input id="hrEmpBank" placeholder="Bank — IBAN">
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;"><label>Basic Salary (Rs.)</label><input id="hrEmpBasic" type="number" min="0" value="30000"></div>
+        <div style="flex:1;"><label>OT Rate / Hr (Rs.)</label><input id="hrEmpOtRate" type="number" min="0" value="250"></div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;"><label>House Rent (Rs.)</label><input id="hrEmpHra" type="number" min="0" value="0"></div>
+        <div style="flex:1;"><label>Conveyance (Rs.)</label><input id="hrEmpConv" type="number" min="0" value="0"></div>
+        <div style="flex:1;"><label>Medical (Rs.)</label><input id="hrEmpMed" type="number" min="0" value="0"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button type="button" id="hrEmpSaveBtn" style="flex:1;">+ Add Employee</button>
+        <button type="button" id="hrEmpCancelBtn" class="btn-secondary hidden">Cancel</button>
+      </div>
+
+      <hr style="margin:18px 0;border:0;border-top:1px solid #e2e8f0;">
+      <h3>Log Leave or Overtime</h3>
+      <label>Employee</label>
+      <select id="hrLeaveEmpSelect"></select>
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;">
+          <label>Entry Type</label>
+          <select id="hrLeaveType">
+            <option value="Paid Leave">Paid Leave</option>
+            <option value="Sick Leave">Sick Leave</option>
+            <option value="Casual Leave">Casual Leave</option>
+            <option value="Unpaid Leave">Unpaid Leave (Deduct)</option>
+            <option value="Overtime">Overtime (Hours)</option>
+          </select>
+        </div>
+        <div style="flex:1;"><label>Days / Hours</label><input id="hrLeaveQty" type="number" min="0.5" step="0.5" value="1"></div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;"><label>Date</label><input id="hrLeaveDate" type="date"></div>
+        <div style="flex:1;">
+          <label>Status</label>
+          <select id="hrLeaveStatus">
+            <option value="Approved">Approved</option>
+            <option value="Pending">Pending</option>
+          </select>
+        </div>
+      </div>
+      <label>Notes</label>
+      <input id="hrLeaveNotes" placeholder="Reason or shift note">
+      <button type="button" id="hrLeaveSaveBtn" style="margin-top:12px;">+ Log Leave / Overtime</button>
+    </section>
+
+    <div>
+      <section class="mgmt-card">
+        <h3>
+          <span>Employee Payroll &amp; Attendance Register</span>
+          <span style="font-size:11px;color:#64748b;">1-Click generate Salary Slip with auto OT &amp; deductions</span>
+        </h3>
+        <div class="mgmt-toolbar">
+          <input id="hrSearch" placeholder="Search employee by ID, name, designation, dept...">
+        </div>
+        <div class="mgmt-table-wrap">
+          <table class="mgmt-table">
+            <thead>
+              <tr>
+                <th>Emp ID</th>
+                <th>Employee</th>
+                <th>Basic &amp; Allow.</th>
+                <th>Attendance &amp; OT</th>
+                <th>Est. Net Pay</th>
+                <th class="no-print-mgmt">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="hrEmpTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="mgmt-card">
+        <h3>Leave &amp; Overtime History</h3>
+        <div class="mgmt-table-wrap">
+          <table class="mgmt-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Employee</th>
+                <th>Type</th>
+                <th>Duration</th>
+                <th>Status</th>
+                <th class="no-print-mgmt">Action</th>
+              </tr>
+            </thead>
+            <tbody id="hrLeaveTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>window.ACTIVE_MODULE = "hr";</script>
+<script src="erp-core.js"></script>
+</body>
+</html>
