@@ -39,6 +39,7 @@
 </header>
 
 <main class="dash-v2-wrap">
+  <div id="erpBackupReminderBanner" class="erp-backup-banner hidden" role="alert"></div>
   <!-- Welcome Banner + Business Growth -->
   <section class="dash-v2-banner">
     <div class="dash-v2-banner-left">
@@ -60,6 +61,9 @@
           ⬆ Restore Backup
           <input type="file" id="erpBackupImportInput" accept=".json,application/json" style="display:none;" onchange="importErpBackupJson(this)">
         </label>
+        <button type="button" class="dash-qa-btn outline" id="dashDriveSyncBtn" onclick="openGoogleDriveSyncModal()">☁️ Connect Google Drive</button>
+        <button type="button" class="dash-qa-btn outline" id="dashLoadDemoBtn" onclick="loadErpSampleData()">🧪 Load Sample Data</button>
+        <button type="button" class="dash-qa-btn outline hidden" id="dashClearDemoBtn" onclick="clearErpDemoData()">🧹 Clear Demo Data</button>
       </div>
     </div>
     <div class="dash-growth-box">
