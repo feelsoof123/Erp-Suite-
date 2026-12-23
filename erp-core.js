@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const APP_CONFIG = {
   name: "Enterprise Business Document ERP Suite",
   version: "2.3.0-pwa-idb",
+  schemaVersion: 1,
   storageKey: "business_document_suite_v2",
   countersKey: "biz_counters_v2",
   dbName: "ErpSuiteDB",
@@ -51,6 +52,7 @@ let companyState = {
   phone: "",
   email: "",
   website: "",
+  ntn: "",
   brandColor: "#174a83",
   logoData: "",
   stampData: "",
@@ -1091,6 +1093,18 @@ function updatePreview() {
   }
 
   $("pCompanyName").textContent = $("companyName").value.trim() || "YOUR COMPANY NAME";
+  let ntnEl = $("pCompanyNtn");
+  if (!ntnEl && $("pCompanyName") && $("pCompanyName").parentNode) {
+    ntnEl = document.createElement("div");
+    ntnEl.id = "pCompanyNtn";
+    ntnEl.style.cssText = "font-size:11px;font-weight:700;color:#475569;margin-top:2px;";
+    $("pCompanyName").parentNode.insertBefore(ntnEl, $("pCompanyName").nextSibling);
+  }
+  if (ntnEl) {
+    const ntnVal = (companyState.ntn || "").trim();
+    ntnEl.textContent = ntnVal ? `NTN / Tax ID: ${ntnVal}` : "";
+    ntnEl.style.display = ntnVal ? "block" : "none";
+  }
   $("previewLogo").src = logoData || "";
   $("previewLogo").onerror = () => { $("previewLogo").style.display = "none"; };
   $("previewLogo").onload = () => { $("previewLogo").style.display = "block"; };
@@ -2301,6 +2315,7 @@ function writeStorageState(immediate = false) {
   const commit = () => {
     erpSaveTimer = null;
     const dataToSave = {
+      schemaVersion: APP_CONFIG.schemaVersion,
       company: companyState,
       customers,
       suppliers,
@@ -2538,8 +2553,48 @@ function mergeManagementData(incoming) {
   if (Array.isArray(incoming.activityLog)) managementData.activityLog = incoming.activityLog;
 }
 
+function migrateErpDataSchema(parsed) {
+  if (!parsed || typeof parsed !== "object") return parsed;
+  const fromVersion = Number(parsed.schemaVersion || 0);
+  if (fromVersion < 1) {
+    if (parsed.moduleData && typeof parsed.moduleData === "object") {
+      Object.keys(parsed.moduleData).forEach(mod => {
+        const m = parsed.moduleData[mod];
+        if (!m || typeof m !== "object") return;
+        if (m.tax === undefined || m.tax === null || Number.isNaN(Number(m.tax))) m.tax = 0;
+        if (m.discount === undefined || m.discount === null || Number.isNaN(Number(m.discount))) m.discount = 0;
+        if (!Array.isArray(m.items)) m.items = [];
+        if (!m.status) m.status = "DRAFT";
+      });
+    }
+    if (parsed.managementData && typeof parsed.managementData === "object") {
+      const md = parsed.managementData;
+      ["inventory", "inventoryLogs", "docHistory", "accounts", "crmLeads", "productionJobs", "hrEmployees", "hrLeaves", "activityLog", "purchaseHistory"].forEach(k => {
+        if (!Array.isArray(md[k])) md[k] = [];
+      });
+      md.inventory.forEach(it => {
+        if (!it || typeof it !== "object") return;
+        it.qty = Number(it.qty || 0);
+        it.reorderLevel = Number(it.reorderLevel ?? 10);
+        it.costPrice = Number(it.costPrice || 0);
+        it.sellPrice = Number(it.sellPrice || 0);
+        if (it.isDeleted === undefined) it.isDeleted = false;
+      });
+      md.docHistory.forEach(d => {
+        if (!d || typeof d !== "object") return;
+        d.total = Number(d.total || 0);
+        if (!d.status) d.status = "SAVED";
+        if (d.isDeleted === undefined) d.isDeleted = false;
+      });
+    }
+    parsed.schemaVersion = APP_CONFIG.schemaVersion;
+  }
+  return parsed;
+}
+
 function applyParsedState(parsed) {
   if (!parsed || typeof parsed !== "object") return;
+  migrateErpDataSchema(parsed);
   if (parsed.company && typeof parsed.company === "object") {
     companyState = Object.assign({}, companyState, parsed.company);
     logoData = companyState.logoData || "";
@@ -3974,14 +4029,20 @@ function initCrmPage() {
 // =====================================
 function moveToRecycleBin(sourceType, label, data) {
   if (!Array.isArray(recycleBin)) recycleBin = [];
+  const cloned = data && typeof data === "object" ? JSON.parse(JSON.stringify(data)) : data;
+  if (cloned && typeof cloned === "object") {
+    cloned.isDeleted = true;
+    cloned.deletedAt = new Date().toISOString();
+  }
   recycleBin.unshift({
     id: "rb_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
     sourceType,
     label,
     deletedAt: new Date().toISOString().slice(0, 16).replace("T", " "),
-    data
+    data: cloned
   });
   if (recycleBin.length > 50) recycleBin.length = 50;
+  logErpActivity("Soft Deleted (Recycle Bin)", label, "index.html", "warn");
   if (typeof updateShellBadges === "function") updateShellBadges();
 }
 
@@ -3989,6 +4050,10 @@ function restoreFromRecycleBin(rbId) {
   const idx = recycleBin.findIndex(x => x.id === rbId);
   if (idx === -1) return;
   const entry = recycleBin[idx];
+  if (entry.data && typeof entry.data === "object") {
+    entry.data.isDeleted = false;
+    delete entry.data.deletedAt;
+  }
   if (entry.sourceType === "inventory") managementData.inventory.push(entry.data);
   else if (entry.sourceType === "accounts") managementData.accounts.push(entry.data);
   else if (entry.sourceType === "crm") managementData.crmLeads.push(entry.data);
@@ -3996,6 +4061,7 @@ function restoreFromRecycleBin(rbId) {
   else if (entry.sourceType === "docHistory") managementData.docHistory.unshift(entry.data);
   else if (entry.sourceType === "hrEmployees") managementData.hrEmployees.push(entry.data);
   else if (entry.sourceType === "hrLeaves") managementData.hrLeaves.push(entry.data);
+  logErpActivity("Restored from Recycle Bin", entry.label || entry.sourceType, "index.html", "success");
   recycleBin.splice(idx, 1);
   writeStorageState();
   renderRecycleBinModal();
@@ -4233,7 +4299,12 @@ function openErpSettingsModal() {
   if ($("setCompPhone")) $("setCompPhone").value = companyState.phone || "";
   if ($("setCompEmail")) $("setCompEmail").value = companyState.email || "";
   if ($("setCompWebsite")) $("setCompWebsite").value = companyState.website || "";
+  if ($("setCompNtn")) $("setCompNtn").value = companyState.ntn || "";
   if ($("setBrandColor")) $("setBrandColor").value = companyState.brandColor || "#174a83";
+  if ($("setCompLogoPreview")) {
+    $("setCompLogoPreview").src = companyState.logoData || logoData || "";
+    $("setCompLogoPreview").style.display = (companyState.logoData || logoData) ? "block" : "none";
+  }
   modal.classList.add("open");
 }
 
@@ -4243,6 +4314,7 @@ function saveErpSettingsFromModal() {
   companyState.phone = ($("setCompPhone") ? $("setCompPhone").value : "").trim();
   companyState.email = ($("setCompEmail") ? $("setCompEmail").value : "").trim();
   companyState.website = ($("setCompWebsite") ? $("setCompWebsite").value : "").trim();
+  companyState.ntn = ($("setCompNtn") ? $("setCompNtn").value : "").trim();
   companyState.brandColor = ($("setBrandColor") ? $("setBrandColor").value : "") || "#174a83";
   document.documentElement.style.setProperty("--primary", companyState.brandColor);
   if ($("companyName")) applyCompanyStateToDom();
@@ -4278,6 +4350,15 @@ function injectEnterpriseShell() {
       netPill.id = "erpNetPill";
       netPill.className = "erp-net-pill" + (navigator.onLine ? "" : " offline");
       netPill.textContent = navigator.onLine ? "🟢 Online" : "🟠 Offline";
+
+      const demoPill = document.createElement("button");
+      demoPill.type = "button";
+      demoPill.id = "erpDemoPill";
+      demoPill.className = "erp-demo-pill hidden";
+      demoPill.textContent = "🧪 DEMO MODE";
+      demoPill.title = "Sample Demo Data active hai — clear karne ke liye click karein";
+      demoPill.onclick = clearErpDemoData;
+      rightBar.prepend(demoPill);
 
       const searchBtn = document.createElement("button");
       searchBtn.type = "button";
@@ -4445,6 +4526,7 @@ function injectEnterpriseShell() {
           <span>⬆️</span><span>Restore Backup</span>
           <input type="file" accept=".json,application/json" style="display:none;" onchange="importErpBackupJson(this)">
         </label>
+        <button type="button" class="erp-sb-action" id="erpSidebarDriveBtn"><span>☁️</span><span>Google Drive Sync</span></button>
       </div>
     </div>
     <div class="erp-sidebar-footer">
@@ -4452,7 +4534,7 @@ function injectEnterpriseShell() {
         <span class="erp-safety-shield">🛡️</span>
         <div>
           <strong>Your Data is Safe!</strong>
-          <small>● Auto-saved locally</small>
+          <small id="erpSidebarBackupMeta">● Auto-saved locally</small>
         </div>
       </div>
     </div>
@@ -4507,11 +4589,52 @@ function injectEnterpriseShell() {
           </div>
           <div style="display:flex;gap:10px;align-items:flex-end;">
             <div style="flex:1;"><label>Website</label><input type="text" id="setCompWebsite" placeholder="www.company.com"></div>
-            <div style="width:130px;"><label>Brand Color</label><input type="color" id="setBrandColor" value="#174a83"></div>
+            <div style="flex:1;"><label>NTN / Tax ID</label><input type="text" id="setCompNtn" placeholder="e.g. 1234567-8"></div>
+            <div style="width:110px;"><label>Brand Color</label><input type="color" id="setBrandColor" value="#174a83"></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:8px;">
+            <div style="flex:1;">
+              <label>Company Logo (Auto-used on all A4 Printouts)</label>
+              <input type="file" id="setCompLogoInput" accept="image/*" style="padding:6px;">
+            </div>
+            <img id="setCompLogoPreview" alt="Logo" style="height:44px;max-width:90px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;padding:3px;display:none;">
           </div>
           <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
             <button type="button" class="btn-secondary" style="width:auto;margin:0;" onclick="document.getElementById('erpSettingsModal').classList.remove('open')">Cancel</button>
             <button type="button" style="width:auto;margin:0;" id="erpSaveSettingsBtn">Save Settings</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="erp-modal-overlay" id="erpDriveModal">
+      <div class="erp-modal-box">
+        <div class="erp-modal-header">
+          <h3>☁️ Free Google Drive Cloud Sync (App Data)</h3>
+          <button type="button" class="erp-modal-close" onclick="document.getElementById('erpDriveModal').classList.remove('open')">✕</button>
+        </div>
+        <div class="erp-modal-body">
+          <div id="erpDriveStatusBox" class="erp-drive-status">
+            <div>
+              <span>Status: <strong id="erpDriveConnLabel">Not Connected</strong></span>
+              <div id="erpDriveStatusDetail" class="erp-drive-detail hidden"></div>
+            </div>
+            <small id="erpDriveLastSyncLabel">Last sync: Never</small>
+          </div>
+          <div class="erp-drive-help">
+            <strong>100% Free &amp; Private (Bina Backend Ke):</strong> Aapka backup aapke apne Google Drive ke hidden <code>appDataFolder</code> mein save hota hai. Sirf ek baar apna Google OAuth Web Client ID darj karein (Google Cloud Console &rarr; Drive API enable &rarr; OAuth Client ID &rarr; Authorized JS Origins mein apni site URL add karein).
+          </div>
+          <label>Google OAuth Web Client ID</label>
+          <input type="text" id="erpDriveClientId" placeholder="e.g. 1234567890-abcxyz.apps.googleusercontent.com">
+          <label>Optional Encryption Passphrase (AES-256)</label>
+          <input type="password" id="erpDrivePassphrase" placeholder="Optional: password dalein to backup encrypt hokar upload hoga">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            <button type="button" id="erpDriveConnectBtn" style="flex:1;min-width:140px;" onclick="connectGoogleDrive()">🔗 Connect Google Drive</button>
+            <button type="button" id="erpDriveUploadBtn" class="csv-export-btn" style="flex:1;min-width:140px;justify-content:center;" onclick="syncBackupToGoogleDrive()">☁️ Backup to Drive</button>
+            <button type="button" id="erpDriveRestoreBtn" class="btn-secondary" style="flex:1;min-width:140px;margin:0;" onclick="restoreBackupFromGoogleDrive()">⬇️ Restore from Drive</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+            <button type="button" id="erpDriveDisconnectBtn" class="btn-xs btn-danger hidden" style="width:auto;margin:0;" onclick="disconnectGoogleDrive()">Disconnect</button>
+            <button type="button" class="btn-secondary" style="width:auto;margin:0;margin-left:auto;" onclick="document.getElementById('erpDriveModal').classList.remove('open')">Close</button>
           </div>
         </div>
       </div>
@@ -4521,6 +4644,21 @@ function injectEnterpriseShell() {
   document.body.appendChild(backdrop);
   document.body.appendChild(sidebar);
   document.body.appendChild(modals);
+
+  if (!$("erpDemoBanner")) {
+    const demoBanner = document.createElement("div");
+    demoBanner.id = "erpDemoBanner";
+    demoBanner.className = "erp-demo-banner hidden";
+    demoBanner.innerHTML = `
+      <span>🧪 <strong>DEMO MODE ACTIVE:</strong> Ye sirf sample data hai. Apne real bills/accounts enter karne se pehle Demo Data clear karein (warna baad mein Clear Demo karne par sample ke sath aapka naya data bhi reset ho sakta hai).</span>
+      <button type="button" class="erp-demo-clear-btn" onclick="clearErpDemoData()">🗑️ Clear Demo Data</button>
+    `;
+    if (header && header.parentNode) {
+      header.insertAdjacentElement("afterend", demoBanner);
+    } else {
+      document.body.prepend(demoBanner);
+    }
+  }
 
   $("erpCloseSidebarBtn").onclick = () => {
     sidebar.classList.remove("open");
@@ -4543,9 +4681,49 @@ function injectEnterpriseShell() {
   if ($("erpSidebarBackupBtn")) {
     $("erpSidebarBackupBtn").onclick = exportErpBackupJson;
   }
+  if ($("erpSidebarDriveBtn")) {
+    $("erpSidebarDriveBtn").onclick = () => {
+      sidebar.classList.remove("open");
+      backdrop.classList.remove("open");
+      openGoogleDriveSyncModal();
+    };
+  }
   if ($("erpSaveSettingsBtn")) {
     $("erpSaveSettingsBtn").onclick = saveErpSettingsFromModal;
   }
+  if ($("setCompLogoInput")) {
+    $("setCompLogoInput").addEventListener("change", function () {
+      const file = this.files && this.files[0];
+      if (!file) return;
+      if (!file.type || !file.type.startsWith("image/")) {
+        showErpToast("Please select a valid image file.", "warn");
+        this.value = "";
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showErpToast("Image must be under 5 MB.", "warn");
+        this.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        if (!dataUrl.startsWith("data:image/")) return;
+        logoData = dataUrl;
+        companyState.logoData = dataUrl;
+        if ($("setCompLogoPreview")) {
+          $("setCompLogoPreview").src = dataUrl;
+          $("setCompLogoPreview").style.display = "block";
+        }
+        writeStorageState(true);
+        if ($("companyName")) updatePreview();
+        showErpToast("Company logo updated for all printouts!", "success");
+      };
+      reader.readAsDataURL(file);
+      this.value = "";
+    });
+  }
+  if (typeof updateSidebarBackupMeta === "function") updateSidebarBackupMeta();
   $("erpSearchInput").addEventListener("input", e => runGlobalSearch(e.target.value));
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -4555,7 +4733,7 @@ function injectEnterpriseShell() {
       runGlobalSearch($("erpSearchInput").value);
     }
     if (e.key === "Escape") {
-      ["erpSearchModal", "erpAlertsModal", "erpRecycleModal", "erpSettingsModal"].forEach(id => $(id) && $(id).classList.remove("open"));
+      ["erpSearchModal", "erpAlertsModal", "erpRecycleModal", "erpSettingsModal", "erpDriveModal"].forEach(id => $(id) && $(id).classList.remove("open"));
       sidebar.classList.remove("open");
       backdrop.classList.remove("open");
     }
@@ -4571,18 +4749,106 @@ function injectEnterpriseShell() {
   });
 
   updateShellBadges();
+  if (typeof updateDemoModeButtons === "function") updateDemoModeButtons();
 
+}
+
+function showSwUpdatePrompt(waitingWorker) {
+  if ($("erpSwUpdateBanner")) return;
+  const bar = document.createElement("div");
+  bar.id = "erpSwUpdateBanner";
+  bar.className = "erp-sw-update-banner";
+  bar.innerHTML = `
+    <span>🔄 <strong>Naya App Update Available Hai!</strong> Latest bugfixes aur features ke liye reload karein.</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button type="button" class="erp-sw-reload-btn" id="erpSwReloadBtn">Update &amp; Reload</button>
+      <button type="button" class="erp-sw-dismiss-btn" onclick="this.closest('#erpSwUpdateBanner').remove()">Later</button>
+    </div>
+  `;
+  document.body.appendChild(bar);
+  const reloadBtn = $("erpSwReloadBtn");
+  if (reloadBtn) {
+    reloadBtn.onclick = () => {
+      reloadBtn.disabled = true;
+      reloadBtn.textContent = "Updating...";
+      if (waitingWorker) {
+        waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      } else {
+        location.reload();
+      }
+    };
+  }
 }
 
 function registerPwaShell() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-    navigator.serviceWorker.register("./sw.js").catch(error => console.warn("PWA service worker registration failed:", error));
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    });
+
+    navigator.serviceWorker.register("./sw.js").then(reg => {
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        showSwUpdatePrompt(reg.waiting);
+      }
+      reg.addEventListener("updatefound", () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener("statechange", () => {
+          if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+            showSwUpdatePrompt(newWorker);
+          }
+        });
+      });
+    }).catch(error => console.warn("PWA service worker registration failed:", error));
   }
 }
 
-function exportErpBackupJson() {
-  const payload = {
-    schema: "ERP_SUITE_BACKUP_V1",
+const ERP_LAST_BACKUP_KEY = "erp_last_backup_date";
+const ERP_BACKUP_SNOOZE_KEY = "erp_backup_reminder_snooze_until";
+const ERP_GDRIVE_CLIENT_KEY = "erp_gdrive_client_id";
+const ERP_GDRIVE_LAST_SYNC_KEY = "erp_gdrive_last_sync";
+const ERP_GDRIVE_LAST_STATUS_KEY = "erp_gdrive_last_status";
+const ERP_GDRIVE_BACKUP_FILENAME = "erp-suite-cloud-backup.json";
+
+let erpDriveAccessToken = "";
+let erpDriveTokenClient = null;
+let erpDriveGisPromise = null;
+let erpDriveSyncInProgress = false;
+
+function computeErpFnvChecksum(str) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= (ch + i) & 0xffff;
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  return ("00000000" + h1.toString(16)).slice(-8) + ("00000000" + h2.toString(16)).slice(-8);
+}
+
+async function computeErpPayloadChecksum(corePayload) {
+  const canonical = JSON.stringify(corePayload);
+  if (window.crypto && window.crypto.subtle && typeof TextEncoder !== "undefined") {
+    try {
+      const bytes = new TextEncoder().encode(canonical);
+      const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+      const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+      return { checksumType: "SHA-256", checksum: hex };
+    } catch (e) {}
+  }
+  return { checksumType: "FNV1A-64", checksum: computeErpFnvChecksum(canonical) };
+}
+
+async function buildErpBackupPayload() {
+  const corePayload = {
+    schema: "ERP_SUITE_BACKUP_V2",
+    schemaVersion: APP_CONFIG.schemaVersion,
+    appVersion: APP_CONFIG.version,
     exportedAt: new Date().toISOString(),
     company: companyState,
     customers,
@@ -4592,40 +4858,648 @@ function exportErpBackupJson() {
     recycleBin,
     counters: (() => { try { return JSON.parse(localStorage.getItem(APP_CONFIG.countersKey) || "{}"); } catch (e) { return {}; } })()
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `erp-suite-backup-${getTodayIso()}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  showErpToast("Backup JSON exported successfully.", "success");
+  const { checksumType, checksum } = await computeErpPayloadChecksum(corePayload);
+  return Object.assign({}, corePayload, { checksumType, checksum });
+}
+
+function validateErpBackupStructure(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "Invalid JSON structure: backup root must be an object." };
+  }
+  const allowedSchemas = ["ERP_SUITE_BACKUP_V1", "ERP_SUITE_BACKUP_V2"];
+  if (parsed.schema && !allowedSchemas.includes(parsed.schema)) {
+    return { ok: false, error: `Unsupported backup schema (${parsed.schema}).` };
+  }
+  if (!parsed.moduleData && !parsed.managementData && !parsed.company) {
+    return { ok: false, error: "Ye ERP Suite backup file nahi hai (required sections missing)." };
+  }
+  if (parsed.company !== undefined && (typeof parsed.company !== "object" || parsed.company === null || Array.isArray(parsed.company))) {
+    return { ok: false, error: "Backup corrupt hai: 'company' section invalid hai." };
+  }
+  if (parsed.customers !== undefined && !Array.isArray(parsed.customers)) {
+    return { ok: false, error: "Backup corrupt hai: 'customers' list invalid hai." };
+  }
+  if (parsed.suppliers !== undefined && !Array.isArray(parsed.suppliers)) {
+    return { ok: false, error: "Backup corrupt hai: 'suppliers' list invalid hai." };
+  }
+  if (parsed.moduleData !== undefined && (typeof parsed.moduleData !== "object" || parsed.moduleData === null || Array.isArray(parsed.moduleData))) {
+    return { ok: false, error: "Backup corrupt hai: 'moduleData' invalid hai." };
+  }
+  if (parsed.managementData !== undefined && (typeof parsed.managementData !== "object" || parsed.managementData === null || Array.isArray(parsed.managementData))) {
+    return { ok: false, error: "Backup corrupt hai: 'managementData' invalid hai." };
+  }
+  if (parsed.recycleBin !== undefined && !Array.isArray(parsed.recycleBin)) {
+    return { ok: false, error: "Backup corrupt hai: 'recycleBin' invalid hai." };
+  }
+  return { ok: true };
+}
+
+async function verifyErpBackupChecksum(parsed) {
+  if (!parsed.checksum) {
+    return { ok: true, legacy: true };
+  }
+  const corePayload = {
+    schema: parsed.schema,
+    ...(parsed.schemaVersion !== undefined ? { schemaVersion: parsed.schemaVersion } : {}),
+    appVersion: parsed.appVersion,
+    exportedAt: parsed.exportedAt,
+    company: parsed.company,
+    customers: parsed.customers,
+    suppliers: parsed.suppliers,
+    moduleData: parsed.moduleData,
+    managementData: parsed.managementData,
+    recycleBin: parsed.recycleBin,
+    counters: parsed.counters
+  };
+  const canonical = JSON.stringify(corePayload);
+  if (parsed.checksumType === "FNV1A-64") {
+    const expected = computeErpFnvChecksum(canonical);
+    return expected === parsed.checksum
+      ? { ok: true, legacy: false }
+      : { ok: false, error: "Backup file corrupt ya tampered hai (checksum mismatch)! Purana data mehfooz rakha gaya hai." };
+  }
+  if (parsed.checksumType === "SHA-256" && window.crypto && window.crypto.subtle && typeof TextEncoder !== "undefined") {
+    try {
+      const bytes = new TextEncoder().encode(canonical);
+      const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+      const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+      return hex === parsed.checksum
+        ? { ok: true, legacy: false }
+        : { ok: false, error: "Backup file corrupt ya tampered hai (SHA-256 checksum mismatch)! Purana data mehfooz rakha gaya hai." };
+    } catch (e) {
+      return { ok: false, error: "Checksum verify nahi ho saka; safety ke liye restore rok diya gaya." };
+    }
+  }
+  return { ok: false, error: "Unsupported checksum algorithm in backup file." };
+}
+
+function recordLastBackupDate() {
+  try {
+    localStorage.setItem(ERP_LAST_BACKUP_KEY, new Date().toISOString());
+    localStorage.removeItem(ERP_BACKUP_SNOOZE_KEY);
+  } catch (e) {}
+  updateSidebarBackupMeta();
+  renderBackupReminderBanner();
+}
+
+function getDriveSyncStatus() {
+  try {
+    const raw = localStorage.getItem(ERP_GDRIVE_LAST_STATUS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function setDriveSyncStatus(state, message) {
+  try {
+    if (!state) {
+      localStorage.removeItem(ERP_GDRIVE_LAST_STATUS_KEY);
+    } else {
+      localStorage.setItem(ERP_GDRIVE_LAST_STATUS_KEY, JSON.stringify({
+        state,
+        message: message || "",
+        at: new Date().toISOString()
+      }));
+    }
+  } catch (e) {}
+  updateDriveModalUi();
+  updateSidebarBackupMeta();
+}
+
+function updateSidebarBackupMeta() {
+  const el = $("erpSidebarBackupMeta");
+  if (!el) return;
+  const driveStatus = getDriveSyncStatus();
+  const lastIso = localStorage.getItem(ERP_LAST_BACKUP_KEY);
+  let baseText = "● Auto-saved locally (Backup pending)";
+  if (lastIso) {
+    const diffDays = Math.max(0, Math.floor((Date.now() - new Date(lastIso).getTime()) / 86400000));
+    baseText = diffDays === 0 ? "● Backed up today" : `● Last backup: ${diffDays}d ago`;
+  }
+  if (driveStatus && (driveStatus.state === "error" || driveStatus.state === "expired")) {
+    el.textContent = `⚠ Drive ${driveStatus.state === "expired" ? "expired" : "sync failed"} • ${baseText.replace(/^●\s*/, "")}`;
+    el.style.color = "#dc2626";
+  } else {
+    el.textContent = baseText;
+    el.style.color = "";
+  }
+}
+
+function dismissBackupReminderBanner() {
+  try {
+    localStorage.setItem(ERP_BACKUP_SNOOZE_KEY, String(Date.now() + 24 * 60 * 60 * 1000));
+  } catch (e) {}
+  const banner = $("erpBackupReminderBanner");
+  if (banner) banner.classList.add("hidden");
+}
+
+function renderBackupReminderBanner() {
+  const banner = $("erpBackupReminderBanner");
+  if (!banner) return;
+  const snoozeUntil = Number(localStorage.getItem(ERP_BACKUP_SNOOZE_KEY) || 0);
+  if (snoozeUntil > Date.now()) {
+    banner.classList.add("hidden");
+    return;
+  }
+
+  const lastIso = localStorage.getItem(ERP_LAST_BACKUP_KEY);
+  let msg = "";
+  if (lastIso) {
+    const ts = new Date(lastIso).getTime();
+    if (!Number.isNaN(ts)) {
+      const days = Math.floor((Date.now() - ts) / 86400000);
+      if (days >= 3) {
+        msg = `Aapne ${days} din se backup nahi liya — Backup Now`;
+      }
+    }
+  } else {
+    const hasSavedData = !!localStorage.getItem(APP_CONFIG.storageKey) || (managementData.docHistory && managementData.docHistory.length > 0);
+    if (hasSavedData) {
+      msg = "Aapne abhi tak backup nahi liya — Backup Now";
+    }
+  }
+
+  if (!msg) {
+    banner.classList.add("hidden");
+    return;
+  }
+
+  banner.innerHTML = `
+    <div class="erp-backup-banner-msg">
+      <span style="font-size:18px;">⚠️</span>
+      <span>${safeText(msg)}</span>
+    </div>
+    <div class="erp-backup-banner-actions">
+      <button type="button" class="erp-backup-banner-btn" onclick="exportErpBackupJson()">💾 Backup Now</button>
+      <button type="button" class="erp-backup-banner-btn secondary" onclick="openGoogleDriveSyncModal()">☁️ Google Drive Sync</button>
+      <button type="button" class="erp-backup-banner-close" title="Remind me tomorrow" onclick="dismissBackupReminderBanner()">✕</button>
+    </div>
+  `;
+  banner.classList.remove("hidden");
+}
+
+async function restoreErpBackupPayload(parsed) {
+  const structCheck = validateErpBackupStructure(parsed);
+  if (!structCheck.ok) {
+    showErpToast(structCheck.error, "danger");
+    return false;
+  }
+  const checksumCheck = await verifyErpBackupChecksum(parsed);
+  if (!checksumCheck.ok) {
+    showErpToast(checksumCheck.error, "danger");
+    return false;
+  }
+  if (checksumCheck.legacy) {
+    const proceed = confirm("Ye purane format (V1) ki backup file hai jis mein checksum nahi hai. Kya aap phir bhi restore karna chahte hain?");
+    if (!proceed) return false;
+  }
+  applyParsedState(parsed);
+  writeStorageState(true);
+  refreshActiveModuleUi();
+  recordLastBackupDate();
+  showErpToast("Backup verified & restored successfully!", "success");
+  return true;
+}
+
+async function exportErpBackupJson() {
+  try {
+    const payload = await buildErpBackupPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `erp-suite-backup-${getTodayIso()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    recordLastBackupDate();
+    showErpToast("Verified backup JSON exported successfully!", "success");
+  } catch (err) {
+    console.error("Backup export error:", err);
+    showErpToast("Could not export backup JSON.", "danger");
+  }
 }
 
 function importErpBackupJson(input) {
   const file = input && input.files && input.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const parsed = JSON.parse(String(reader.result || "{}"));
-      if (!parsed || typeof parsed !== "object" || (!parsed.moduleData && !parsed.managementData && !parsed.company)) {
-        showErpToast("Invalid ERP backup file.", "danger");
-        return;
-      }
-      applyParsedState(parsed);
-      writeStorageState(true);
-      refreshActiveModuleUi();
-      showErpToast("Backup restored successfully!", "success");
+      await restoreErpBackupPayload(parsed);
     } catch (err) {
-      showErpToast("Could not read backup JSON file.", "danger");
+      showErpToast("Could not read backup JSON file (invalid JSON syntax).", "danger");
     } finally {
       input.value = "";
     }
   };
   reader.readAsText(file);
+}
+
+// =====================================
+// ONE-CLICK CSV / EXCEL EXPORT HELPERS
+// =====================================
+function downloadErpCsv(filename, headers, rows) {
+  const escapeCell = val => {
+    const str = String(val === null || val === undefined ? "" : val);
+    if (/[",\r\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+  const lines = [headers.map(escapeCell).join(",")];
+  (rows || []).forEach(row => {
+    lines.push(row.map(escapeCell).join(","));
+  });
+  const csvContent = "\uFEFF" + lines.join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  showErpToast(`CSV exported: ${filename}`, "success");
+}
+
+function exportInventoryCsv() {
+  const items = Array.isArray(managementData.inventory) ? managementData.inventory : [];
+  const headers = ["SKU", "Product Name", "Category", "Unit", "Current Qty", "Reorder Level", "Cost Price (Rs.)", "Selling Price (Rs.)", "Warehouse", "Stock Valuation (Rs.)"];
+  const rows = items.map(it => {
+    const qty = Number(it.qty || 0);
+    const cost = Number(it.costPrice || 0);
+    return [it.sku || "", it.name || "", it.category || "", it.unit || "", qty, Number(it.reorderLevel || 0), cost, Number(it.sellPrice || 0), it.warehouse || "", (qty * cost).toFixed(2)];
+  });
+  downloadErpCsv(`erp-inventory-${getTodayIso()}.csv`, headers, rows);
+}
+
+function exportHrCsv() {
+  const emps = Array.isArray(managementData.hrEmployees) ? managementData.hrEmployees : [];
+  const leaves = Array.isArray(managementData.hrLeaves) ? managementData.hrLeaves : [];
+  const headers = ["Employee ID", "Name", "Designation", "Department", "Basic Salary", "House Rent", "Conveyance", "Medical", "OT Rate/Hr", "OT Hours", "OT Pay", "Unpaid Leave Days", "Est. Net Pay", "Status"];
+  const rows = emps.map(emp => {
+    const empLeaves = leaves.filter(l => l.empId === emp.id && l.status !== "Rejected");
+    const otHours = empLeaves.filter(l => l.type === "Overtime").reduce((s, l) => s + Number(l.hours || 0), 0);
+    const unpaidDays = empLeaves.filter(l => l.type === "Unpaid Leave").reduce((s, l) => s + Number(l.days || 0), 0);
+    const basic = Number(emp.basic || 0);
+    const allow = Number(emp.hra || 0) + Number(emp.conveyance || 0) + Number(emp.medical || 0) + Number(emp.special || 0);
+    const otPay = otHours * Number(emp.otRate || 0);
+    const deduct = unpaidDays * (basic / 30);
+    const netPay = Math.max(0, basic + allow + otPay - deduct);
+    return [emp.empId || "", emp.name || "", emp.designation || "", emp.dept || "", basic, Number(emp.hra || 0), Number(emp.conveyance || 0), Number(emp.medical || 0), Number(emp.otRate || 0), otHours, otPay.toFixed(2), unpaidDays, netPay.toFixed(2), emp.status || "Active"];
+  });
+  downloadErpCsv(`erp-hr-payroll-${getTodayIso()}.csv`, headers, rows);
+}
+
+function exportArchiveCsv() {
+  const hist = Array.isArray(managementData.docHistory) ? managementData.docHistory : [];
+  const q = ($("arcSearch") ? $("arcSearch").value : "").trim().toLowerCase();
+  const modFilter = ($("arcModuleFilter") ? $("arcModuleFilter").value : "all") || "all";
+  const fromDate = $("arcFromDate") ? $("arcFromDate").value : "";
+  const toDate = $("arcToDate") ? $("arcToDate").value : "";
+  const filtered = hist.filter(d => {
+    if (modFilter !== "all" && d.module !== modFilter) return false;
+    if (fromDate && d.date && d.date < fromDate) return false;
+    if (toDate && d.date && d.date > toDate) return false;
+    if (!q) return true;
+    const hay = `${d.number || ""} ${d.party || ""} ${d.module || ""} ${d.itemsSummary || ""} ${d.status || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+  const headers = ["Document #", "Module", "Date", "Party / Customer", "Items Summary", "Total (Rs.)", "Status"];
+  const rows = filtered.map(d => [d.number || "", d.module || "", d.date || "", d.party || "", d.itemsSummary || "", Number(d.total || 0).toFixed(2), d.status || "SAVED"]);
+  downloadErpCsv(`erp-documents-${getTodayIso()}.csv`, headers, rows);
+}
+
+function exportAccountsCsv() {
+  const rowsData = Array.isArray(managementData.accounts) ? managementData.accounts : [];
+  const headers = ["Date", "Type", "Party Type", "Party Name", "Method", "Reference #", "Amount (Rs.)", "Notes"];
+  const rows = rowsData.map(r => [r.date || "", r.type || "", r.partyType || "", r.partyName || "", r.method || "", r.refNo || "", Number(r.amount || 0).toFixed(2), r.notes || ""]);
+  downloadErpCsv(`erp-accounts-ledger-${getTodayIso()}.csv`, headers, rows);
+}
+
+function exportCrmCsv() {
+  const leads = Array.isArray(managementData.crmLeads) ? managementData.crmLeads : [];
+  const headers = ["Client Name", "Phone", "Email", "City", "Deal Title", "Est. Value (Rs.)", "Stage", "Follow-Up Date", "Notes"];
+  const rows = leads.map(l => [l.name || "", l.phone || "", l.email || "", l.city || "", l.dealTitle || "", Number(l.value || 0).toFixed(2), l.stage || "", l.followUpDate || "", l.notes || ""]);
+  downloadErpCsv(`erp-crm-leads-${getTodayIso()}.csv`, headers, rows);
+}
+
+function exportReportsCsv() {
+  const range = ($("repRangeSelect") && $("repRangeSelect").value) || "1Y";
+  const series = computeErpFinancialSeries(range);
+  const headers = ["Period", "Income (Rs.)", "Expenses (Rs.)", "Net Profit / Loss (Rs.)", "Margin %"];
+  const rows = (series.buckets || []).map(b => {
+    const margin = b.revenue > 0 ? ((b.profit / b.revenue) * 100).toFixed(1) : "0.0";
+    return [b.label || "", Number(b.revenue || 0).toFixed(2), Number(b.expense || 0).toFixed(2), Number(b.profit || 0).toFixed(2), margin + "%"];
+  });
+  downloadErpCsv(`erp-financial-report-${range}-${getTodayIso()}.csv`, headers, rows);
+}
+
+// =====================================
+// FREE GOOGLE DRIVE CLOUD SYNC (appDataFolder)
+// =====================================
+function updateDriveModalUi() {
+  const statusBox = $("erpDriveStatusBox");
+  const connLabel = $("erpDriveConnLabel");
+  const detailEl = $("erpDriveStatusDetail");
+  const syncLabel = $("erpDriveLastSyncLabel");
+  const discBtn = $("erpDriveDisconnectBtn");
+  const uploadBtn = $("erpDriveUploadBtn");
+  const restoreBtn = $("erpDriveRestoreBtn");
+  const dashBtn = $("dashDriveSyncBtn");
+  const lastSync = localStorage.getItem(ERP_GDRIVE_LAST_SYNC_KEY);
+  const status = getDriveSyncStatus();
+  const connected = !!erpDriveAccessToken;
+  const hasError = status && (status.state === "error" || status.state === "expired");
+
+  if (statusBox) {
+    statusBox.className = "erp-drive-status" + (erpDriveSyncInProgress ? " syncing" : hasError ? " error" : connected ? " connected" : "");
+  }
+  if (connLabel) {
+    if (erpDriveSyncInProgress) {
+      connLabel.textContent = "Syncing with Google Drive...";
+    } else if (status && status.state === "expired" && !connected) {
+      connLabel.textContent = "Session Expired — Reconnect";
+    } else if (status && status.state === "error") {
+      connLabel.textContent = connected ? "Connected (Last Sync Failed)" : "Sync Failed";
+    } else {
+      connLabel.textContent = connected ? "Connected (Ready to Sync)" : "Not Connected";
+    }
+  }
+  if (detailEl) {
+    if (hasError && status.message && !erpDriveSyncInProgress) {
+      const when = status.at ? ` (${new Date(status.at).toLocaleTimeString()})` : "";
+      detailEl.textContent = `${status.message}${when}`;
+      detailEl.classList.remove("hidden");
+    } else {
+      detailEl.textContent = "";
+      detailEl.classList.add("hidden");
+    }
+  }
+  if (syncLabel) syncLabel.textContent = lastSync ? ("Last sync: " + new Date(lastSync).toLocaleString()) : "Last sync: Never";
+  if (discBtn) discBtn.classList.toggle("hidden", !connected);
+  if (uploadBtn) uploadBtn.disabled = erpDriveSyncInProgress;
+  if (restoreBtn) restoreBtn.disabled = erpDriveSyncInProgress;
+  if (dashBtn) {
+    if (hasError) {
+      dashBtn.textContent = "⚠️ Drive Sync Failed";
+    } else {
+      dashBtn.textContent = connected ? "☁️ Drive Connected" : "☁️ Connect Google Drive";
+    }
+  }
+}
+
+function openGoogleDriveSyncModal() {
+  const modal = $("erpDriveModal");
+  if (!modal) return;
+  const clientInput = $("erpDriveClientId");
+  if (clientInput && !clientInput.value) {
+    clientInput.value = localStorage.getItem(ERP_GDRIVE_CLIENT_KEY) || "";
+  }
+  updateDriveModalUi();
+  modal.classList.add("open");
+}
+
+function loadGoogleIdentityScript() {
+  if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+    return Promise.resolve();
+  }
+  if (erpDriveGisPromise) return erpDriveGisPromise;
+  erpDriveGisPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      erpDriveGisPromise = null;
+      reject(new Error("Google Identity Services load nahi ho saka. Internet connection check karein."));
+    };
+    document.head.appendChild(script);
+  });
+  return erpDriveGisPromise;
+}
+
+async function encryptBackupForCloud(plainText, passphrase) {
+  if (!passphrase || !window.crypto || !window.crypto.subtle) return plainText;
+  const enc = new TextEncoder();
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const keyMaterial = await window.crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const key = await window.crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    keyMaterial,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt"]
+  );
+  const cipherBuf = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(plainText));
+  const toB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  return JSON.stringify({
+    erpEncrypted: true,
+    alg: "AES-GCM-256",
+    salt: toB64(salt),
+    iv: toB64(iv),
+    ciphertext: toB64(cipherBuf)
+  });
+}
+
+async function decryptBackupFromCloud(rawText, passphrase) {
+  const obj = JSON.parse(rawText);
+  if (!obj || !obj.erpEncrypted) return obj;
+  const pass = passphrase || prompt("Ye cloud backup encrypted hai. Decrypt karne ke liye passphrase darj karein:");
+  if (!pass) throw new Error("Decryption passphrase required.");
+  if (!window.crypto || !window.crypto.subtle) throw new Error("Web Crypto API is required for decryption (use HTTPS).");
+  const fromB64 = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const enc = new TextEncoder();
+  const keyMaterial = await window.crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await window.crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: fromB64(obj.salt), iterations: 100000, hash: "SHA-256" },
+    keyMaterial,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"]
+  );
+  const plainBuf = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(obj.iv) }, key, fromB64(obj.ciphertext));
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+async function connectGoogleDrive() {
+  if (!navigator.onLine) {
+    showErpToast("Google Drive connect karne ke liye internet connection zaroori hai.", "warn");
+    return;
+  }
+  const clientInput = $("erpDriveClientId");
+  const clientId = (clientInput ? clientInput.value : localStorage.getItem(ERP_GDRIVE_CLIENT_KEY) || "").trim();
+  if (!clientId) {
+    showErpToast("Pehle apna Google OAuth Web Client ID darj karein.", "warn");
+    if (clientInput) clientInput.focus();
+    return;
+  }
+  try {
+    localStorage.setItem(ERP_GDRIVE_CLIENT_KEY, clientId);
+    await loadGoogleIdentityScript();
+    erpDriveTokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: "https://www.googleapis.com/auth/drive.appdata",
+      callback: resp => {
+        if (resp && resp.access_token) {
+          erpDriveAccessToken = resp.access_token;
+          setDriveSyncStatus("connected", "");
+          showErpToast("Google Drive connected! Ab aap Backup to Drive kar sakte hain.", "success");
+        } else {
+          const reason = (resp && (resp.error_description || resp.error)) || "Google Drive authorization cancel ya fail ho gayi.";
+          setDriveSyncStatus("error", reason);
+          showErpToast(reason, "danger");
+        }
+      },
+      error_callback: err => {
+        const reason = (err && (err.message || err.type)) || "Google Drive OAuth popup block ya fail ho gaya.";
+        setDriveSyncStatus("error", reason);
+        showErpToast(reason, "danger");
+      }
+    });
+    erpDriveTokenClient.requestAccessToken({ prompt: erpDriveAccessToken ? "" : "consent" });
+  } catch (err) {
+    setDriveSyncStatus("error", err.message || "Google Drive connect nahi ho saka.");
+    showErpToast(err.message || "Google Drive connect nahi ho saka.", "danger");
+  }
+}
+
+function throwDriveHttpError(res, actionLabel) {
+  if (res.status === 401 || res.status === 403) {
+    erpDriveAccessToken = "";
+    const msg = `Google Drive session/token expire ho gaya ya permission nahi hai (${res.status}). Dubara Connect karein.`;
+    setDriveSyncStatus("expired", msg);
+    throw new Error(msg);
+  }
+  throw new Error(`${actionLabel} (${res.status}).`);
+}
+
+async function findDriveAppDataBackupFile() {
+  const q = encodeURIComponent(`name='${ERP_GDRIVE_BACKUP_FILENAME}' and trashed=false`);
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)`, {
+    headers: { Authorization: `Bearer ${erpDriveAccessToken}` }
+  });
+  if (!res.ok) throwDriveHttpError(res, "Google Drive file list fetch failed");
+  const data = await res.json();
+  return Array.isArray(data.files) && data.files.length ? data.files[0] : null;
+}
+
+async function syncBackupToGoogleDrive() {
+  if (erpDriveSyncInProgress) return;
+  if (!navigator.onLine) {
+    const msg = "Offline hain — Drive backup sync nahi hua.";
+    setDriveSyncStatus("error", msg);
+    showErpToast(msg, "warn");
+    return;
+  }
+  if (!erpDriveAccessToken) {
+    showErpToast("Pehle 'Connect Google Drive' par click karein.", "warn");
+    return;
+  }
+  erpDriveSyncInProgress = true;
+  updateDriveModalUi();
+  try {
+    const payload = await buildErpBackupPayload();
+    const pass = $("erpDrivePassphrase") ? $("erpDrivePassphrase").value.trim() : "";
+    const bodyText = await encryptBackupForCloud(JSON.stringify(payload), pass);
+    const existing = await findDriveAppDataBackupFile();
+
+    const metadata = existing ? { name: ERP_GDRIVE_BACKUP_FILENAME } : { name: ERP_GDRIVE_BACKUP_FILENAME, parents: ["appDataFolder"] };
+    const boundary = "erp_drive_boundary_" + Date.now();
+    const multipartBody =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+      JSON.stringify(metadata) +
+      `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n` +
+      bodyText +
+      `\r\n--${boundary}--`;
+
+    const uploadUrl = existing
+      ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
+      : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
+
+    const res = await fetch(uploadUrl, {
+      method: existing ? "PATCH" : "POST",
+      headers: {
+        Authorization: `Bearer ${erpDriveAccessToken}`,
+        "Content-Type": `multipart/related; boundary=${boundary}`
+      },
+      body: multipartBody
+    });
+    if (!res.ok) throwDriveHttpError(res, "Drive upload failed");
+
+    localStorage.setItem(ERP_GDRIVE_LAST_SYNC_KEY, new Date().toISOString());
+    setDriveSyncStatus("success", "");
+    recordLastBackupDate();
+    showErpToast(pass ? "Encrypted backup Google Drive par sync ho gaya!" : "Backup Google Drive (appDataFolder) par sync ho gaya!", "success");
+  } catch (err) {
+    console.error("Google Drive sync error:", err);
+    const cur = getDriveSyncStatus();
+    if (!cur || cur.state !== "expired") {
+      setDriveSyncStatus("error", err.message || "Google Drive upload fail ho gaya.");
+    }
+    showErpToast(err.message || "Google Drive upload fail ho gaya.", "danger");
+  } finally {
+    erpDriveSyncInProgress = false;
+    updateDriveModalUi();
+  }
+}
+
+async function restoreBackupFromGoogleDrive() {
+  if (erpDriveSyncInProgress) return;
+  if (!navigator.onLine) {
+    const msg = "Offline hain — Drive se restore nahi ho sakta.";
+    setDriveSyncStatus("error", msg);
+    showErpToast(msg, "warn");
+    return;
+  }
+  if (!erpDriveAccessToken) {
+    showErpToast("Pehle 'Connect Google Drive' par click karein.", "warn");
+    return;
+  }
+  erpDriveSyncInProgress = true;
+  updateDriveModalUi();
+  try {
+    const existing = await findDriveAppDataBackupFile();
+    if (!existing) {
+      showErpToast("Google Drive appDataFolder mein koi ERP backup nahi mila.", "warn");
+      return;
+    }
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, {
+      headers: { Authorization: `Bearer ${erpDriveAccessToken}` }
+    });
+    if (!res.ok) throwDriveHttpError(res, "Drive download failed");
+    const rawText = await res.text();
+    const pass = $("erpDrivePassphrase") ? $("erpDrivePassphrase").value.trim() : "";
+    const parsed = await decryptBackupFromCloud(rawText, pass);
+    await restoreErpBackupPayload(parsed);
+    setDriveSyncStatus("success", "");
+  } catch (err) {
+    console.error("Google Drive restore error:", err);
+    const cur = getDriveSyncStatus();
+    if (!cur || cur.state !== "expired") {
+      setDriveSyncStatus("error", err.message || "Google Drive se restore nahi ho saka.");
+    }
+    showErpToast(err.message || "Google Drive se restore nahi ho saka (passphrase check karein).", "danger");
+  } finally {
+    erpDriveSyncInProgress = false;
+    updateDriveModalUi();
+  }
+}
+
+function disconnectGoogleDrive() {
+  if (erpDriveAccessToken && window.google && window.google.accounts && window.google.accounts.oauth2) {
+    try { window.google.accounts.oauth2.revoke(erpDriveAccessToken, () => {}); } catch (e) {}
+  }
+  erpDriveAccessToken = "";
+  setDriveSyncStatus("", "");
+  showErpToast("Google Drive disconnected.", "info");
 }
 
 let activeDashRange = "3M";
@@ -4849,6 +5723,8 @@ function buildFinancialSvgChart(series) {
 }
 
 function renderExecutiveDashboard() {
+  renderBackupReminderBanner();
+  if (typeof updateDemoModeButtons === "function") updateDemoModeButtons();
   const grid = $("execKpiGrid");
   if (!grid) return;
 
@@ -5819,6 +6695,140 @@ function installSaveToArchiveButton() {
     showErpToast("Document saved to Archive!", "success");
   });
   tools.appendChild(btn);
+
+  if ((currentModule === "invoice" || currentModule === "fbr") && !$("erpAtomicInvoiceBtn")) {
+    const txBtn = document.createElement("button");
+    txBtn.type = "button";
+    txBtn.id = "erpAtomicInvoiceBtn";
+    txBtn.className = "erp-archive-save-btn";
+    txBtn.style.background = "#059669";
+    txBtn.innerHTML = "⚡ Finalize & Sync Invoice";
+    txBtn.title = "Atomic Transaction: Deduct Inventory Stock + Update Customer Ledger + Save Archive & Activity";
+    txBtn.addEventListener("click", () => commitInvoiceTransaction(currentModule));
+    tools.appendChild(txBtn);
+  }
+}
+
+function commitInvoiceTransaction(modName) {
+  const targetMod = typeof modName === "string" ? modName : currentModule;
+  if ($("companyName")) {
+    syncStateFromInputs();
+    syncCompanyStateFromDom();
+  }
+  const inv = moduleData[targetMod];
+  if (!inv) {
+    showErpToast("Invoice module data not found.", "danger");
+    return false;
+  }
+  const invNum = String(inv.number || "").trim();
+  const validItems = Array.isArray(inv.items) ? inv.items.filter(it => String(it.description || "").trim()) : [];
+  if (!invNum || !validItems.length) {
+    showErpToast("Transaction failed: Invoice number aur kam az kam 1 line item zaroori hai.", "warn");
+    return false;
+  }
+
+  // Snapshot before atomic transaction for guaranteed rollback on any error
+  const rollbackSnapshot = {
+    inventory: JSON.parse(JSON.stringify(managementData.inventory || [])),
+    inventoryLogs: JSON.parse(JSON.stringify(managementData.inventoryLogs || [])),
+    accounts: JSON.parse(JSON.stringify(managementData.accounts || [])),
+    docHistory: JSON.parse(JSON.stringify(managementData.docHistory || [])),
+    activityLog: JSON.parse(JSON.stringify(managementData.activityLog || []))
+  };
+
+  try {
+    const today = inv.date || getTodayIso();
+    const inventory = managementData.inventory || (managementData.inventory = []);
+    const logs = managementData.inventoryLogs || (managementData.inventoryLogs = []);
+    const accounts = managementData.accounts || (managementData.accounts = []);
+
+    // 1. Deduct stock from Inventory (unless already deducted for this invoice #)
+    const alreadyDeducted = logs.some(l => String(l.reason || "").toLowerCase().includes(`invoice ${invNum.toLowerCase()}`));
+    let deductedCount = 0;
+    if (!alreadyDeducted) {
+      validItems.forEach(item => {
+        const desc = String(item.description || "").trim();
+        const calc = getItemCalculation(item);
+        const outQty = Math.max(0, Number(calc.qty) || 0);
+        if (outQty <= 0) return;
+
+        const target = inventory.find(p =>
+          !p.isDeleted && (
+            (p.sku && p.sku.toLowerCase() === desc.toLowerCase()) ||
+            (p.name && p.name.toLowerCase() === desc.toLowerCase())
+          )
+        );
+        if (!target) return;
+
+        const prevQty = Number(target.qty) || 0;
+        if (prevQty < outQty) {
+          throw new Error(`Insufficient stock for "${target.name}" (Available: ${prevQty}, Required: ${outQty}).`);
+        }
+        target.qty = prevQty - outQty;
+        logs.unshift({
+          id: "log_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          date: today,
+          sku: target.sku,
+          itemName: target.name,
+          delta: -outQty,
+          unit: target.unit || item.unit || "Pcs",
+          reason: `Invoice ${invNum} (${inv.clientName || "Customer"})`
+        });
+        deductedCount++;
+      });
+    }
+
+    // 2. Update Customer Ledger / Accounts
+    const meta = getDocArchiveMeta(targetMod, inv);
+    const grandTotal = Math.max(0, Number(meta.total || 0));
+    const entryType = String(inv.status || "").toUpperCase() === "PAID" ? "receipt" : "receivable";
+    const existingAcc = accounts.find(a => String(a.refNo || "").trim().toLowerCase() === invNum.toLowerCase() && (a.type === "receipt" || a.type === "receivable"));
+    if (existingAcc) {
+      existingAcc.date = today;
+      existingAcc.type = entryType;
+      existingAcc.partyName = inv.clientName || "Customer";
+      existingAcc.amount = grandTotal;
+      existingAcc.notes = `Synced from ${targetMod.toUpperCase()} ${invNum}`;
+    } else {
+      accounts.unshift({
+        id: "acc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+        date: today,
+        type: entryType,
+        partyType: "customer",
+        partyName: inv.clientName || "Customer",
+        method: inv.paymentTerms || "Invoice",
+        refNo: invNum,
+        amount: grandTotal,
+        notes: `Auto-posted from ${targetMod.toUpperCase()} ${invNum}`
+      });
+    }
+
+    // 3. Save Document to Archive & Log Recent Activity
+    recordDocumentHistory(targetMod);
+    const href = (typeof ERP_MODULE_PAGES !== "undefined" && ERP_MODULE_PAGES[targetMod]) ? ERP_MODULE_PAGES[targetMod] : "invoice.html";
+    logErpActivity(
+      `Invoice Synced: ${invNum}`,
+      `${inv.clientName || "Customer"} • Rs. ${money(grandTotal)} • ${deductedCount} stock item(s) updated`,
+      href,
+      "success"
+    );
+
+    writeStorageState(true);
+    updateShellBadges();
+    showErpToast(`Atomic Sync Complete: Stock (${deductedCount}), Ledger & Archive updated!`, "success");
+    return true;
+  } catch (err) {
+    // Rollback all changes cleanly
+    managementData.inventory = rollbackSnapshot.inventory;
+    managementData.inventoryLogs = rollbackSnapshot.inventoryLogs;
+    managementData.accounts = rollbackSnapshot.accounts;
+    managementData.docHistory = rollbackSnapshot.docHistory;
+    managementData.activityLog = rollbackSnapshot.activityLog;
+    writeStorageState(true);
+    updateShellBadges();
+    showErpToast(`Transaction Rolled Back: ${err.message || "Unexpected error"}`, "danger");
+    return false;
+  }
 }
 
 function applyUrlQueryHandoffs() {
@@ -6463,6 +7473,127 @@ function initPage() {
   erpPendingRestorePromise = restorePendingErpPdf();
   registerPwaShell();
   hydrateFromIndexedDb();
+}
+
+const ERP_DEMO_MODE_KEY = "erp_demo_mode";
+const ERP_PRE_DEMO_SNAPSHOT_KEY = "erp_pre_demo_snapshot";
+
+function updateDemoModeButtons() {
+  const isDemo = localStorage.getItem(ERP_DEMO_MODE_KEY) === "1";
+  const loadBtn = $("dashLoadDemoBtn");
+  const clearBtn = $("dashClearDemoBtn");
+  const banner = $("erpDemoBanner");
+  const pill = $("erpDemoPill");
+  if (loadBtn) loadBtn.classList.toggle("hidden", isDemo);
+  if (clearBtn) clearBtn.classList.toggle("hidden", !isDemo);
+  if (banner) banner.classList.toggle("hidden", !isDemo);
+  if (pill) pill.classList.toggle("hidden", !isDemo);
+  document.body.classList.toggle("erp-demo-active", isDemo);
+}
+
+function loadErpSampleData() {
+  if (localStorage.getItem(ERP_DEMO_MODE_KEY) === "1") {
+    showErpToast("Sample demo data pehle se loaded hai.", "info");
+    return;
+  }
+  try {
+    const currentSnapshot = {
+      schemaVersion: APP_CONFIG.schemaVersion,
+      company: companyState,
+      customers,
+      suppliers,
+      moduleData,
+      managementData,
+      recycleBin
+    };
+    localStorage.setItem(ERP_PRE_DEMO_SNAPSHOT_KEY, JSON.stringify(currentSnapshot));
+  } catch (e) {}
+
+  const daysAgoIso = days => {
+    const d = new Date(Date.now() - days * 86400000);
+    return d.toISOString().slice(0, 10);
+  };
+
+  if (!companyState.name) companyState.name = "Al-Noor Commercial Traders";
+  customers = [
+    { id: "cust_demo_1", name: "Crescent Textile Mills", phone: "0300-8451234", email: "accounts@crescent.pk", address: "Industrial Area, Lahore", ntn: "4120512-8" },
+    { id: "cust_demo_2", name: "PakTech Engineering", phone: "0321-4456789", email: "procurement@paktech.pk", address: "Site Area, Karachi", ntn: "3310098-4" },
+    { id: "cust_demo_3", name: "Metro Retail Group", phone: "0333-9876543", email: "billing@metroretail.pk", address: "Blue Area, Islamabad", ntn: "1189452-1" }
+  ];
+  suppliers = [
+    { id: "sup_demo_1", name: "Prime Raw Materials Ltd", phone: "0301-2233445", email: "sales@primeraw.pk", address: "Gujranwala", ntn: "7788991-2" }
+  ];
+
+  managementData = createDefaultManagementData();
+  managementData.inventory = [
+    { id: "inv_d1", sku: "SKU-101", name: "Industrial Aluminum Profile", category: "Hardware", unit: "Pcs", qty: 120, reorderLevel: 25, costPrice: 1400, sellPrice: 2100, warehouse: "Main Warehouse", isDeleted: false },
+    { id: "inv_d2", sku: "SKU-102", name: "Tempered Safety Glass 8mm", category: "Glass", unit: "Sq.Ft", qty: 8, reorderLevel: 20, costPrice: 450, sellPrice: 720, warehouse: "Main Warehouse", isDeleted: false },
+    { id: "inv_d3", sku: "SKU-103", name: "Heavy Duty Packaging Carton", category: "Supplies", unit: "Carton", qty: 5, reorderLevel: 15, costPrice: 320, sellPrice: 480, warehouse: "Store Room", isDeleted: false },
+    { id: "inv_d4", sku: "SKU-104", name: "Stainless Steel Hinges Set", category: "Hardware", unit: "Box", qty: 65, reorderLevel: 15, costPrice: 850, sellPrice: 1350, warehouse: "Main Warehouse", isDeleted: false }
+  ];
+
+  managementData.accounts = [
+    { id: "acc_d1", date: daysAgoIso(52), type: "receipt", partyType: "customer", partyName: "Crescent Textile Mills", method: "Bank Transfer", refNo: "INV-101", amount: 145000, notes: "Sample Q1 order payment" },
+    { id: "acc_d2", date: daysAgoIso(45), type: "expense", partyType: "supplier", partyName: "Prime Raw Materials Ltd", method: "Bank Transfer", refNo: "EXP-201", amount: 62000, notes: "Raw material & freight" },
+    { id: "acc_d3", date: daysAgoIso(25), type: "receipt", partyType: "customer", partyName: "PakTech Engineering", method: "Cheque", refNo: "INV-102", amount: 210000, notes: "Project phase 1 invoice" },
+    { id: "acc_d4", date: daysAgoIso(18), type: "expense", partyType: "supplier", partyName: "Office & Utilities", method: "Cash", refNo: "EXP-202", amount: 48000, notes: "Monthly electricity & rent" },
+    { id: "acc_d5", date: daysAgoIso(5), type: "receipt", partyType: "customer", partyName: "Metro Retail Group", method: "Online", refNo: "INV-103", amount: 285000, notes: "Bulk retail supply" },
+    { id: "acc_d6", date: daysAgoIso(2), type: "receivable", partyType: "customer", partyName: "Crescent Textile Mills", method: "Invoice", refNo: "INV-104", amount: 95000, notes: "Pending 15-day credit invoice" }
+  ];
+
+  managementData.docHistory = [
+    { id: "doc_d1", module: "invoice", number: "INV-101", date: daysAgoIso(52), party: "Crescent Textile Mills", total: 145000, status: "PAID", itemsCount: 2, itemsSummary: "Aluminum Profile, Hinges Set", isDeleted: false },
+    { id: "doc_d2", module: "invoice", number: "INV-102", date: daysAgoIso(25), party: "PakTech Engineering", total: 210000, status: "PAID", itemsCount: 3, itemsSummary: "Tempered Safety Glass 8mm", isDeleted: false },
+    { id: "doc_d3", module: "invoice", number: "INV-103", date: daysAgoIso(5), party: "Metro Retail Group", total: 285000, status: "PAID", itemsCount: 4, itemsSummary: "Commercial Hardware Batch", isDeleted: false },
+    { id: "doc_d4", module: "invoice", number: "INV-104", date: daysAgoIso(2), party: "Crescent Textile Mills", total: 95000, status: "UNPAID", itemsCount: 2, itemsSummary: "Stainless Steel Hinges Set", isDeleted: false },
+    { id: "doc_d5", module: "quotation", number: "QT-205", date: daysAgoIso(3), party: "PakTech Engineering", total: 175000, status: "SENT", itemsCount: 3, itemsSummary: "Warehouse Partition Supply", isDeleted: false }
+  ];
+
+  managementData.productionJobs = [
+    { id: "job_d1", jobNumber: "JC-101", startDate: daysAgoIso(10), targetDate: daysAgoIso(1), refNo: "INV-103", clientName: "Metro Retail Group", productName: "Aluminum Display Frames", orderQty: 50, orderUnit: "Pcs", priority: "High", stage: "Completed", supervisor: "Bilal Ahmed", notes: "Delivered & QC passed", bom: [] },
+    { id: "job_d2", jobNumber: "JC-102", startDate: daysAgoIso(4), targetDate: "", refNo: "INV-104", clientName: "Crescent Textile Mills", productName: "Custom Glass Partitions", orderQty: 25, orderUnit: "Pcs", priority: "Normal", stage: "In Production", supervisor: "Bilal Ahmed", notes: "Cutting & polishing in progress", bom: [] },
+    { id: "job_d3", jobNumber: "JC-103", startDate: daysAgoIso(1), targetDate: "", refNo: "QT-205", clientName: "PakTech Engineering", productName: "Heavy Steel Brackets", orderQty: 100, orderUnit: "Pcs", priority: "Normal", stage: "Queued", supervisor: "Usman Tariq", notes: "Awaiting raw material", bom: [] }
+  ];
+
+  managementData.crmLeads = [
+    { id: "crm_d1", name: "Al-Fatah Builders", phone: "0300-5566778", email: "", city: "Lahore", dealTitle: "Commercial Mall Glazing", value: 450000, stage: "Negotiation", followUpDate: getTodayIso(), notes: "Sample approved" },
+    { id: "crm_d2", name: "Horizon Logistics", phone: "0322-9988776", email: "", city: "Karachi", dealTitle: "Warehouse Racking Supply", value: 320000, stage: "Won", followUpDate: daysAgoIso(3), notes: "PO received" }
+  ];
+
+  managementData.activityLog = [
+    { id: "act_d1", title: "Demo Data Loaded", detail: "Sample Invoices, Stock, Production & CRM populated", href: "index.html", level: "success", time: new Date().toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" }) },
+    { id: "act_d2", title: "Saved INV-103", detail: "Metro Retail Group • Rs. 285,000.00", href: "invoice.html", level: "success", time: daysAgoIso(5) },
+    { id: "act_d3", title: "Low Stock Alert", detail: "Tempered Safety Glass 8mm (8 Sq.Ft left)", href: "inventory.html", level: "warn", time: daysAgoIso(1) }
+  ];
+
+  localStorage.setItem(ERP_DEMO_MODE_KEY, "1");
+  writeStorageState(true);
+  refreshActiveModuleUi();
+  updateDemoModeButtons();
+  showErpToast("Sample Demo Data loaded! Graphs, KPIs & Alerts ab live hain.", "success");
+}
+
+function clearErpDemoData() {
+  if (!confirm("Kya aap Demo Data clear karke apna pehle wala clean workspace wapas lana chahte hain?")) return;
+  const rawPrev = localStorage.getItem(ERP_PRE_DEMO_SNAPSHOT_KEY);
+  if (rawPrev) {
+    try {
+      const prev = JSON.parse(rawPrev);
+      applyParsedState(prev);
+      localStorage.removeItem(ERP_PRE_DEMO_SNAPSHOT_KEY);
+    } catch (e) {
+      managementData = createDefaultManagementData();
+    }
+  } else {
+    customers = [];
+    suppliers = [];
+    managementData = createDefaultManagementData();
+  }
+  localStorage.removeItem(ERP_DEMO_MODE_KEY);
+  writeStorageState(true);
+  refreshActiveModuleUi();
+  updateDemoModeButtons();
+  showErpToast("Demo data cleared!", "info");
 }
 
 if (document.readyState === "loading") {

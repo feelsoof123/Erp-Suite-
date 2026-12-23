@@ -5,9 +5,9 @@
 
 **A complete, offline-first, A4-perfect Business Document Generation System**
 
-[![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-Open_Website-174a83?style=for-the-badge)](https://feelsoof123.github.io/Erp-Suite-/)
+[![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-Open_Website-174a83?style=for-the-badge)](https://feelsoof123.github.io/Erp-Suite-Test/)
 
-[![Version](https://img.shields.io/badge/Version-2.2.0--multipage-059669?style=for-the-badge)](#)
+[![Version](https://img.shields.io/badge/Version-3.2.0--pwa-059669?style=for-the-badge)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-All_Rights_Reserved-dc2626?style=for-the-badge)](#)
 [![No Dependencies](https://img.shields.io/badge/Dependencies-Zero_(Vanilla_JS)-f59e0b?style=for-the-badge)](#)
 
@@ -30,6 +30,53 @@ A complete, responsive, enterprise-grade **15-in-1 Commercial Business Document,
 | 📱 Fully Responsive | Desktop, Tablet & Mobile optimized |
 | 🔒 Private | No data ever sent to any server |
 | ⚡ Fast | Instant load, no build step needed |
+
+---
+
+## 📸 Screenshots
+
+| Dashboard & Live Analytics | A4 Quotation / Document Print Preview |
+|---|---|
+| ![ERP Suite Dashboard](assets/screenshots/01-dashboard.png) | ![A4 Quotation Preview](assets/screenshots/02-quotation-preview.png) |
+
+> 💡 **Try it instantly:** Click **Load Sample Data** on the Dashboard to explore live KPIs, charts, inventory, and A4 previews. A persistent **DEMO MODE** banner prevents mixing sample data with real business records.
+
+---
+
+## 🏗️ Architecture & Data Flow
+
+```mermaid
+flowchart LR
+    UI["Browser UI (15+ ERP Modules)"] <--> Core["erp-core.js (State & Calculations)"]
+    Core <--> LS["localStorage + IndexedDB (ErpSuiteDB)"]
+    Core <--> BC["BroadcastChannel (Multi-Tab Sync)"]
+    UI <--> SW["Service Worker (sw.js · erp-suite-v3.2)"]
+    SW <--> Cache["Offline App Shell Cache"]
+    Core <-->|"Optional OAuth2 (drive.appdata)"| Drive["Google Drive appDataFolder"]
+```
+
+- **Local-First Persistence:** All business state (`business_document_suite_v2`, counters, `ErpSuiteDB` IndexedDB store, and `erp_recycle_bin_v1`) lives in the user's browser.
+- **PWA Offline Shell:** `sw.js` (`erp-suite-v3.2`) caches core HTML/CSS/JS assets for offline operation and prompts users with an **Update & Reload** banner whenever a new version is deployed.
+- **Zero-Backend Cloud Sync (Optional):** Users can connect their own Google OAuth Web Client ID to store and restore `erp-suite-cloud-backup.json` inside their private Google Drive `appDataFolder`, with real-time sync status and token-expiry detection.
+
+---
+
+## 🔐 Backup & Encryption Model (`ERP_SUITE_BACKUP_V2`)
+
+- **Integrity Verification:** Local JSON backups (`ERP_SUITE_BACKUP_V2`) include a SHA-256 payload checksum (`verifyErpBackupChecksum`) and strict structural validation (`validateErpBackupStructure`) before any restore overwrites existing data.
+- **Optional Zero-Knowledge Cloud Encryption:** When a passphrase is provided for Google Drive sync, the payload is encrypted client-side using **Web Crypto API**:
+  - **Key Derivation:** `PBKDF2` (`SHA-256`, `100,000` iterations, random 16-byte salt)
+  - **Cipher:** `AES-GCM` (`256-bit`, random 12-byte IV)
+- **Important:** Because encryption is zero-knowledge and client-side, **forgotten passphrases cannot be recovered**. Always keep an unencrypted local JSON backup in a safe location if you use cloud encryption.
+
+---
+
+## ⚠️ Known Limitations & User Responsibility
+
+- **Browser Storage Scope:** Clearing browser site data/cache or using Incognito/Private mode can erase `localStorage` and `IndexedDB`. Export regular JSON backups or enable Google Drive Sync.
+- **Single-Browser Concurrency:** While `BroadcastChannel` syncs state across tabs, avoid running simultaneous stock-deducting operations (`Finalize & Sync Invoice`) across multiple open tabs at the exact same moment.
+- **Shared PCs:** On public or shared computers, always clear local browser data after exporting your backup so the next user cannot view your records.
+- **Tax & Accounting Verification:** FBR / GST calculations, rounding, and ledger summaries are provided as operational aids; business owners remain responsible for verifying tax filings and statutory compliance with a qualified accountant.
 
 ---
 

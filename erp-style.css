@@ -1857,9 +1857,39 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
   .erp-pp-overlay,
   .erp-preview-btn,
   .erp-shell-btn,
-  .erp-net-pill {
+  .erp-net-pill,
+  .app-header,
+  .erp-backup-banner,
+  .preview-tools,
+  .no-print-mgmt,
+  .mgmt-toolbar,
+  .mgmt-form-panel,
+  .dash-qa-strip,
+  .dash-v2-banner-actions {
     display: none !important;
     visibility: hidden !important;
+  }
+  body,
+  body.erp-persistent-sidebar {
+    padding-left: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .mgmt-container,
+  .dash-v2-wrap {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .mgmt-split {
+    display: block !important;
+  }
+  .mgmt-card,
+  .paper {
+    box-shadow: none !important;
+    border-color: #e2e8f0 !important;
   }
 }
 
@@ -2158,4 +2188,223 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
 }
 @media (max-width: 480px) {
   .dash-kpi-v2-grid { grid-template-columns: 1fr; }
+}
+
+/* Data Safety Backup Reminder Banner & Cloud Sync UI */
+.erp-backup-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: linear-gradient(90deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #f59e0b;
+  border-left: 5px solid #d97706;
+  color: #78350f;
+  padding: 11px 16px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  box-shadow: 0 3px 10px rgba(217, 119, 6, 0.12);
+}
+.erp-backup-banner.hidden { display: none !important; }
+.erp-backup-banner-msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.erp-backup-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.erp-backup-banner-btn {
+  width: auto !important;
+  margin: 0 !important;
+  padding: 7px 14px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  background: #b45309 !important;
+  color: #fff !important;
+  border: 0 !important;
+  cursor: pointer;
+}
+.erp-backup-banner-btn:hover { background: #92400e !important; }
+.erp-backup-banner-btn.secondary {
+  background: #fff !important;
+  color: #92400e !important;
+  border: 1px solid #d97706 !important;
+}
+.erp-backup-banner-close {
+  width: auto !important;
+  margin: 0 !important;
+  padding: 4px 8px !important;
+  background: transparent !important;
+  color: #92400e !important;
+  border: 0 !important;
+  font-size: 15px !important;
+  cursor: pointer;
+}
+.csv-export-btn {
+  width: auto !important;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  background: #059669 !important;
+  color: #fff !important;
+  border: 0 !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.csv-export-btn:hover { background: #047857 !important; }
+.erp-drive-status {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  color: #334155;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.erp-drive-status.connected {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+.erp-drive-status.error {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+.erp-drive-status.syncing {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e40af;
+}
+.erp-drive-detail {
+  font-size: 11.5px;
+  margin-top: 3px;
+  opacity: 0.95;
+}
+.erp-demo-pill {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.erp-demo-pill:hover {
+  background: #fde68a;
+}
+.erp-demo-banner {
+  background: linear-gradient(90deg, #fffbeb, #fef3c7);
+  border-bottom: 2px solid #f59e0b;
+  color: #78350f;
+  padding: 9px 18px;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+body.erp-persistent-sidebar .erp-demo-banner {
+  margin-left: 235px;
+}
+@media (max-width: 960px) {
+  body.erp-persistent-sidebar .erp-demo-banner {
+    margin-left: 0;
+  }
+}
+.erp-demo-clear-btn {
+  background: #b45309 !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-radius: 7px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  width: auto !important;
+  margin: 0 !important;
+}
+.erp-demo-clear-btn:hover {
+  background: #92400e !important;
+}
+.erp-sw-update-banner {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  max-width: min(580px, calc(100vw - 24px));
+  font-size: 12.5px;
+}
+.erp-sw-reload-btn {
+  background: #10b981 !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  width: auto !important;
+  margin: 0 !important;
+}
+.erp-sw-dismiss-btn {
+  background: transparent !important;
+  color: #cbd5e1 !important;
+  border: 1px solid #475569 !important;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  width: auto !important;
+  margin: 0 !important;
+}
+@media print {
+  .erp-demo-banner,
+  .erp-demo-pill,
+  .erp-sw-update-banner {
+    display: none !important;
+  }
+}
+.erp-drive-help {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #1e3a8a;
+  line-height: 1.5;
+  margin-bottom: 12px;
 }
