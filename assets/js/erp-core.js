@@ -1,5 +1,26 @@
 const $ = id => document.getElementById(id);
 
+const ERP_IN_PAGES = window.location.pathname.replace(/\\/g, "/").includes("/pages/");
+const ERP_ROOT_PREFIX = ERP_IN_PAGES ? "../" : "./";
+
+function erpPageUrl(href) {
+  if (!href) return ERP_IN_PAGES ? "../index.html" : "index.html";
+  const raw = String(href).trim();
+  if (/^(https?:|data:|mailto:|tel:|#|\/)/i.test(raw)) return raw;
+  const match = raw.match(/^([^?#]*)(.*)$/);
+  const pathPart = (match ? match[1] : raw).replace(/^\.?\//, "");
+  const suffix = match ? match[2] : "";
+  if (!pathPart) return raw;
+  if (pathPart === "index.html" || pathPart === "404.html") {
+    return (ERP_IN_PAGES ? "../" : "") + pathPart + suffix;
+  }
+  const cleanPage = pathPart.startsWith("pages/") ? pathPart.slice(6) : pathPart;
+  if (cleanPage.endsWith(".html") && !cleanPage.includes("/")) {
+    return (ERP_IN_PAGES ? "" : "pages/") + cleanPage + suffix;
+  }
+  return ERP_ROOT_PREFIX + pathPart + suffix;
+}
+
 const APP_CONFIG = {
   name: "Enterprise Business Document ERP Suite",
   version: "2.3.0-pwa-idb",
@@ -1907,7 +1928,7 @@ function convertQuotationToProforma() {
   pi.discount = q.discount;
   pi.tax = q.tax;
   saveData(true);
-  window.location.href = "proforma-invoice.html";
+  window.location.href = erpPageUrl("proforma-invoice.html");
 }
 
 function convertQuotationToInvoice() {
@@ -1925,7 +1946,7 @@ function convertQuotationToInvoice() {
   inv.discount = q.discount;
   inv.tax = q.tax;
   saveData(true);
-  window.location.href = "invoice.html";
+  window.location.href = erpPageUrl("invoice.html");
 }
 
 function convertInvoiceToChallan() {
@@ -1941,7 +1962,7 @@ function convertInvoiceToChallan() {
   dc.clientAddress = inv.clientAddress;
   dc.items = JSON.parse(JSON.stringify(inv.items));
   saveData(true);
-  window.location.href = "delivery-challan.html";
+  window.location.href = erpPageUrl("delivery-challan.html");
 }
 
 function convertInvoiceToReceipt() {
@@ -1964,7 +1985,7 @@ function convertInvoiceToReceipt() {
   rec.balance = bal;
   rec.purpose = `Payment received against Tax Invoice # ${inv.number || "INV-001"}`;
   saveData(true);
-  window.location.href = "cash-receipt.html";
+  window.location.href = erpPageUrl("cash-receipt.html");
 }
 
 function convertProformaToInvoice() {
@@ -1982,7 +2003,7 @@ function convertProformaToInvoice() {
   inv.discount = pi.discount;
   inv.tax = pi.tax;
   saveData(true);
-  window.location.href = "invoice.html";
+  window.location.href = erpPageUrl("invoice.html");
 }
 
 // DIRECTORY (CUSTOMERS & SUPPLIERS)
@@ -2678,53 +2699,63 @@ function handleImage(input, setter) {
   reader.readAsDataURL(file);
 }
 
-// ABOUT MODAL
+// ABOUT / DEVELOPER CARD MODAL
+function copyDevText(text, btn) {
+  const done = () => {
+    if (!btn) return;
+    const orig = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = orig; }, 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(String(text)).then(done).catch(() => {});
+    return;
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = String(text);
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+    done();
+  } catch (e) {}
+}
+
 function showAbout() {
   const modal = $("aboutModal");
   if (modal) {
     modal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
     return;
   }
-  const main = $("mainLayout") || $("dashboardMain");
-  if (main) main.classList.add("hidden");
   const about = $("aboutSection");
   if (!about) return;
   about.classList.remove("hidden");
-  about.style.cssText = `
-    display: flex !important;
-    position: fixed !important;
-    inset: 0;
-    width: 100%;
-    min-height: 100vh;
-    z-index: 999999;
-    background: #ffffff;
-    align-items: center;
-    justify-content: center;
-    overflow-y: auto;
-    padding: 20px;
-    box-sizing: border-box;
-  `;
-  window.scrollTo(0, 0);
+  about.style.display = "";
+  document.body.style.overflow = "hidden";
 }
 
 function hideAbout() {
   const modal = $("aboutModal");
   if (modal) {
     modal.classList.add("hidden");
+    document.body.style.overflow = "";
     return;
   }
   const about = $("aboutSection");
   const main = $("mainLayout") || $("dashboardMain");
   if (about) {
     about.classList.add("hidden");
-    about.style.display = "none";
+    about.style.display = "";
   }
   if (main) {
     main.classList.remove("hidden");
     main.style.display = "";
   }
-  document.body.style.overflow = "auto";
-  window.scrollTo(0, 0);
+  document.body.style.overflow = "";
 }
 
 window.closeOtherSuiteCategory = function(openCategory) {
@@ -3980,7 +4011,7 @@ function initCrmPage() {
         moduleData.quotation.items = [{ description: lead.dealTitle, unit: "Lot", unitQty: 1, itemQty: 1, calcMode: "manual", rate: Number(lead.value) || 0 }];
       }
       saveData();
-      window.location.href = "quotation.html";
+      window.location.href = erpPageUrl("quotation.html");
     } else if (syncId) {
       const lead = managementData.crmLeads.find(x => x.id === syncId);
       if (!lead) return;
@@ -4212,7 +4243,7 @@ function renderAlertsModal() {
         <strong style="font-size:13px;">${safeText(a.title)}</strong>
         <div style="font-size:12px;color:#475569;margin-top:2px;">${safeText(a.detail)}</div>
       </div>
-      ${a.href ? `<a href="${a.href}" style="background:#174a83;color:#fff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap;">Open →</a>` : ""}
+      ${a.href ? `<a href="${erpPageUrl(a.href)}" style="background:#174a83;color:#fff;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap;">Open →</a>` : ""}
       ${a.actionFn ? `<button type="button" onclick="${a.actionFn}" style="width:auto;margin:0;padding:5px 10px;font-size:11px;white-space:nowrap;">${safeText(a.actionText)}</button>` : ""}
     </div>
   `).join("");
@@ -4284,7 +4315,7 @@ function runGlobalSearch(q) {
   });
 
   box.innerHTML = items.slice(0, 24).map(it => `
-    <a class="erp-search-item" href="${it.href}">
+    <a class="erp-search-item" href="${erpPageUrl(it.href)}">
       <div><strong style="font-size:13px;">${safeText(it.title)}</strong></div>
       <span style="font-size:11px;font-weight:700;color:#174a83;background:#eff6ff;padding:3px 8px;border-radius:999px;">${safeText(it.type)}</span>
     </a>
@@ -4513,7 +4544,7 @@ function injectEnterpriseShell() {
         <div class="erp-sidebar-group">
           <div class="erp-sidebar-label">${g.label}</div>
           ${g.links.map(([href, icon, title, mod]) => `
-            <a href="${href}" class="${currentModule === mod ? "active" : ""}"><span>${icon}</span><span>${title}</span></a>
+            <a href="${erpPageUrl(href)}" class="${currentModule === mod ? "active" : ""}"><span>${icon}</span><span>${title}</span></a>
           `).join("")}
         </div>
       `).join("")}
@@ -4734,6 +4765,7 @@ function injectEnterpriseShell() {
     }
     if (e.key === "Escape") {
       ["erpSearchModal", "erpAlertsModal", "erpRecycleModal", "erpSettingsModal", "erpDriveModal"].forEach(id => $(id) && $(id).classList.remove("open"));
+      hideAbout();
       sidebar.classList.remove("open");
       backdrop.classList.remove("open");
     }
@@ -4782,14 +4814,19 @@ function showSwUpdatePrompt(waitingWorker) {
 
 function registerPwaShell() {
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    const hadController = !!navigator.serviceWorker.controller;
     let refreshing = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (refreshing) return;
+      if (!hadController || !navigator.onLine || refreshing) return;
       refreshing = true;
       location.reload();
     });
 
-    navigator.serviceWorker.register("./sw.js").then(reg => {
+    const swUrl = ERP_ROOT_PREFIX + "sw.js";
+    navigator.serviceWorker.register(swUrl, { scope: ERP_ROOT_PREFIX }).then(reg => {
+      if (navigator.onLine && typeof reg.update === "function") {
+        reg.update().catch(() => {});
+      }
       if (reg.waiting && navigator.serviceWorker.controller) {
         showSwUpdatePrompt(reg.waiting);
       }
@@ -5847,7 +5884,7 @@ function renderExecutiveDashboard() {
   ];
 
   grid.innerHTML = cards.map(c => `
-    <a href="${c.href}" class="dash-kpi-v2">
+    <a href="${erpPageUrl(c.href)}" class="dash-kpi-v2">
       <div class="dash-kpi-v2-top">
         <div class="dash-kpi-v2-icon" style="background:${c.iconBg};color:${c.color};">${c.icon}</div>
         <div class="dash-kpi-v2-meta">
@@ -5906,7 +5943,7 @@ function renderExecutiveDashboard() {
     modGrid.innerHTML = modStats.map(m => {
       const pct = Math.max(8, Math.min(100, Math.round((m.count / maxMod) * 100)));
       return `
-        <a href="${m.href}" class="dash-mod-prog-row">
+        <a href="${erpPageUrl(m.href)}" class="dash-mod-prog-row">
           <span class="dash-mod-prog-name">${m.icon} ${m.name}</span>
           <span class="dash-mod-prog-bar"><i style="width:${pct}%;background:${m.color};"></i></span>
           <strong class="dash-mod-prog-cnt">${m.count}</strong>
@@ -5963,7 +6000,7 @@ function renderExecutiveDashboard() {
   if (alertsEl) {
     alertsEl.innerHTML = alerts.length
       ? alerts.slice(0, 4).map(a => `
-          <a href="${a.href || "index.html"}" class="dash-alert-row level-${a.level || "info"}">
+          <a href="${erpPageUrl(a.href || "index.html")}" class="dash-alert-row level-${a.level || "info"}">
             <div>
               <strong>${safeText(a.title)}</strong>
               <span>${safeText(a.detail)}</span>
@@ -6004,7 +6041,7 @@ function renderExecutiveDashboard() {
     }
     recentEl.innerHTML = acts.length
       ? acts.slice(0, 5).map(a => `
-          <a href="${a.href}" class="dash-activity-row">
+          <a href="${erpPageUrl(a.href)}" class="dash-activity-row">
             <span class="dash-act-dot ${a.level}"></span>
             <div class="dash-act-text">
               <strong>${safeText(a.title)}</strong>
@@ -7060,7 +7097,7 @@ function initInventorySmartUpgrades() {
         };
       });
       sessionStorage.setItem("erpPendingReorderPo", JSON.stringify(poItems));
-      location.href = "purchase-order.html?reorderPo=1";
+      location.href = erpPageUrl("purchase-order.html?reorderPo=1");
     });
   }
 
@@ -7081,7 +7118,7 @@ function initInventorySmartUpgrades() {
         calcMode: "manual",
         rate: Number(it.costPrice) || 0
       }]));
-      location.href = "purchase-order.html?reorderPo=1";
+      location.href = erpPageUrl("purchase-order.html?reorderPo=1");
     });
   }
 }
@@ -7195,7 +7232,7 @@ function initArchivePage() {
           <td><strong>Rs. ${money(d.total || 0)}</strong></td>
           <td><span class="badge-pill ${d.status === "PAID" || d.status === "APPROVED" ? "badge-ok" : "badge-warn"}">${safeText(d.status || "SAVED")}</span></td>
           <td class="no-print-mgmt" style="white-space:nowrap;">
-            ${canRestore ? `<a href="${page}?archiveId=${encodeURIComponent(d.id)}" class="btn-xs btn-success" style="text-decoration:none;display:inline-block;">Open &amp; Edit</a>` : `<a href="${page}" class="btn-xs" style="text-decoration:none;display:inline-block;">Open Module</a>`}
+            ${canRestore ? `<a href="${erpPageUrl(page)}?archiveId=${encodeURIComponent(d.id)}" class="btn-xs btn-success" style="text-decoration:none;display:inline-block;">Open &amp; Edit</a>` : `<a href="${erpPageUrl(page)}" class="btn-xs" style="text-decoration:none;display:inline-block;">Open Module</a>`}
             <button type="button" class="btn-xs btn-secondary" data-arc-view="${safeText(d.id)}">View</button>
             <button type="button" class="btn-xs btn-danger" data-arc-del="${safeText(d.id)}">Del</button>
           </td>
@@ -7235,7 +7272,7 @@ function initArchivePage() {
             </div>
             ${items.length ? `<table class="mgmt-table"><thead><tr><th>Description</th><th>Unit</th><th>Qty</th><th>Rate</th></tr></thead><tbody>${items.map(it => `<tr><td>${safeText(it.description)}</td><td>${safeText(it.unit)}</td><td>${fmtQty(getItemCalculation(it).qty)}</td><td>Rs. ${money(it.rate)}</td></tr>`).join("")}</tbody></table>` : `<p style="font-size:12.5px;color:#64748b;">${safeText(rec.itemsSummary || "Summary saved for this document.")}</p>`}
             <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-              ${rec.snapshot ? `<a href="${ERP_MODULE_PAGES[rec.module]}?archiveId=${encodeURIComponent(rec.id)}" class="dash-qa-btn primary" style="background:#174a83;">Open &amp; Edit Document →</a>` : ""}
+              ${rec.snapshot ? `<a href="${erpPageUrl(ERP_MODULE_PAGES[rec.module])}?archiveId=${encodeURIComponent(rec.id)}" class="dash-qa-btn primary" style="background:#174a83;">Open &amp; Edit Document →</a>` : ""}
             </div>
           `;
           $("arcPreviewModal").classList.add("open");
@@ -7299,7 +7336,7 @@ function initHrPage() {
         <td>${stats.present}/${stats.workDays} days<div style="font-size:11px;color:#64748b;">OT: ${stats.otHours}h (+Rs. ${money(stats.overtimePay)})</div></td>
         <td><strong style="color:#059669;">Rs. ${money(net)}</strong>${stats.absenceDeduction ? `<div style="font-size:11px;color:#dc2626;">-Rs. ${money(stats.absenceDeduction)}</div>` : ""}</td>
         <td class="no-print-mgmt" style="white-space:nowrap;">
-          <a href="salary-slip.html?hrEmp=${encodeURIComponent(e.id)}" class="btn-xs btn-success" style="text-decoration:none;display:inline-block;">Salary Slip</a>
+          <a href="${erpPageUrl("salary-slip.html?hrEmp=" + encodeURIComponent(e.id))}" class="btn-xs btn-success" style="text-decoration:none;display:inline-block;">Salary Slip</a>
           <button type="button" class="btn-xs" data-hr-edit="${safeText(e.id)}">Edit</button>
           <button type="button" class="btn-xs btn-danger" data-hr-del="${safeText(e.id)}">Del</button>
         </td>

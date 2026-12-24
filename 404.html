@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>404 - Page Not Found | Enterprise Business Document ERP Suite</title>
 <meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
-<link rel="icon" type="image/x-icon" href="favicon.ico">
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=3">
+<link rel="icon" type="image/png" sizes="64x64" href="./assets/icons/favicon.png?v=3">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png?v=3">
 <meta name="theme-color" content="#0f172a">
 <style>
 :root {
@@ -163,6 +163,25 @@ p {
 </div>
 
 <script>
+<script>
+// Seamless redirect for legacy root-level module URLs moved into /pages/
+(function() {
+  const movedPages = new Set([
+    "accounts.html","archive.html","attendance-sheet.html","cash-receipt.html",
+    "cheque-print.html","crm.html","delivery-challan.html","expense-voucher.html",
+    "fbr-invoice.html","hr.html","inventory.html","invoice.html",
+    "production.html","proforma-invoice.html","purchase-order.html",
+    "quotation.html","reports.html","salary-slip.html"
+  ]);
+  const parts = window.location.pathname.split("/");
+  const file = parts[parts.length - 1];
+  const prev = parts[parts.length - 2] || "";
+  if (movedPages.has(file) && prev !== "pages") {
+    parts[parts.length - 1] = "pages/" + file;
+    window.location.replace(parts.join("/") + window.location.search + window.location.hash);
+  }
+})();
+
 let timeLeft = 8;
 const timerEl = document.getElementById("timer");
 const countdownEl = document.getElementById("countdown");

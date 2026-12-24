@@ -1,39 +1,39 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Production & Job Card | Enterprise Business Document ERP Suite</title>
-<meta name="description" content="Create factory job cards, Bill of Materials (BOM), stage-wise manufacturing tracking, and printable A4 job sheets.">
+<title>Quotation Maker | Enterprise Business Document ERP Suite</title>
+<meta name="description" content="Create commercial price quotations with area calculator, attachments, discounts, taxes, and 1-click invoice conversion.">
 <meta name="author" content="Shaiekh Fielsouf Ansari (feelsoof123)">
 <meta name="theme-color" content="#0f172a">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Enterprise Business Document ERP Suite">
-<meta property="og:title" content="Production & Job Card | Enterprise Business Document ERP Suite">
-<meta property="og:description" content="Factory job cards, Bill of Materials (BOM), and stage-wise manufacturing progress tracking.">
-<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/production.html">
+<meta property="og:title" content="Quotation Maker | Enterprise Business Document ERP Suite">
+<meta property="og:description" content="Create commercial price quotations with area calculator, attachments, and 1-click invoice conversion.">
+<meta property="og:url" content="https://feelsoof123.github.io/Erp-Suite-/pages/quotation.html">
 <meta property="og:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Production & Job Card | Enterprise Business Document ERP Suite">
-<meta name="twitter:description" content="Factory job cards, Bill of Materials (BOM), and stage-wise manufacturing progress tracking.">
+<meta name="twitter:title" content="Quotation Maker | Enterprise Business Document ERP Suite">
+<meta name="twitter:description" content="Create commercial price quotations with area calculator, attachments, and 1-click invoice conversion.">
 <meta name="twitter:image" content="https://feelsoof123.github.io/Erp-Suite-/og-image.png">
-<link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
-<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=2">
-<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=2">
+<link rel="icon" type="image/x-icon" href="../favicon.ico?v=3">
+<link rel="icon" type="image/png" sizes="64x64" href="../assets/icons/favicon.png?v=3">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png?v=3">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23174a83'/%3E%3Cpath d='M28 24h44v14H28zm0 20h44v8H28zm0 15h28v8H28z' fill='%23ffffff'/%3E%3Ccircle cx='70' cy='67' r='14' fill='%23059669'/%3E%3Cpath d='M64 67l4 4 8-8' stroke='%23ffffff' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="manifest" href="./manifest.json">
-<link rel="stylesheet" href="erp-style.css">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../assets/css/erp-style.css">
 </head>
 <body>
 <header class="app-header">
   <div class="brand-title">
-    <h2><a href="index.html">Professional Business Document ERP Suite</a></h2>
+    <h2><a href="../index.html">Professional Business Document ERP Suite</a></h2>
     <span class="badge-pro">Enterprise</span>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-    <a href="index.html" class="github-badge-link" title="Back to Main Dashboard">🏠 Dashboard</a>
+    <a href="../index.html" class="github-badge-link" title="Back to Main Dashboard">🏠 Dashboard</a>
     <a href="https://github.com/feelsoof123" target="_blank" rel="noopener noreferrer" class="github-badge-link" title="Visit feelsoof123 on GitHub">
       <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       <span>feelsoof123</span>
@@ -44,7 +44,7 @@
 
 <div class="mobile-view-tabs" id="mobileViewTabs">
   <button type="button" class="mobile-tab-btn active" id="btnViewEditor" onclick="setMobileView('editor')">✏️ Edit Details</button>
-  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Job Card Preview</button>
+  <button type="button" class="mobile-tab-btn" id="btnViewPreview" onclick="setMobileView('preview')">👁️ Document Preview</button>
 </div>
 
 <div class="layout view-editor" id="mainLayout">
@@ -70,70 +70,48 @@
       <input type="color" id="brandColor" value="#174a83">
     </section>
 
-    <section class="panel module-panel" id="panel-production">
+    
+    <section class="panel module-panel" id="panel-quotation">
       <h3>
-        <span>Production Job Card</span>
-        <button type="button" class="btn-convert" onclick="pullQuotationToProduction()">⚡ Pull Quotation</button>
+        <span>Quotation Details</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-convert" onclick="convertQuotationToProforma()" style="background:#0284c7;">📋 Sales Order</button>
+          <button type="button" class="btn-convert" onclick="convertQuotationToInvoice()">⚡ To Invoice</button>
+        </div>
       </h3>
-      <label>Saved Job Cards</label>
-      <select id="prodSelectJob" data-no-autosync="true"></select>
-      <div style="display:flex;gap:8px;margin-top:8px;">
-        <button type="button" onclick="newProductionJob()" style="flex:1;">+ New Job Card</button>
-        <button type="button" class="btn-danger" onclick="deleteProductionJob()">Delete</button>
-      </div>
-      <label>Job Card Number</label>
-      <input id="prodJobNumber">
-      <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Start Date</label><input id="prodStartDate" type="date"></div>
-        <div style="flex:1;"><label>Target Date</label><input id="prodTargetDate" type="date"></div>
-      </div>
-      <label>Linked Order / Quote Ref #</label>
-      <input id="prodRefNo" placeholder="e.g. QT-001 or INV-001">
+      <label>Quotation Number</label>
+      <input id="quoteNumber">
+      <label>Quote Date</label>
+      <input id="quoteDate" type="date">
+      <label>Valid Until</label>
+      <input id="validUntil" type="date">
       <label>Select Saved Customer</label>
-      <select id="prodCustomerSelect" onchange="applySelectedCustomer(this.value)"><option value="">-- Choose Customer --</option></select>
-      <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Client / Dept Name</label><input id="prodClientName" placeholder="Customer or Internal"></div>
-        <div style="flex:1;"><label>Client Phone</label><input id="prodClientPhone" placeholder="03XXXXXXXXX"></div>
-      </div>
-      <label>Product / Job Description</label>
-      <input id="prodProductName" placeholder="e.g. Custom Wooden Doors Batch">
-      <div style="display:flex;gap:10px;">
-        <div style="flex:1;"><label>Order Qty</label><input id="prodOrderQty" type="number" min="1" step="any" value="1"></div>
-        <div style="flex:1;"><label>Unit</label><input id="prodOrderUnit" placeholder="Pcs / Set / Lot"></div>
-      </div>
-      <div style="display:flex;gap:10px;">
-        <div style="flex:1;">
-          <label>Priority</label>
-          <select id="prodPriority">
-            <option value="Normal">Normal</option>
-            <option value="High">High</option>
-            <option value="Urgent">Urgent</option>
-          </select>
-        </div>
-        <div style="flex:1;">
-          <label>Manufacturing Stage</label>
-          <select id="prodStage">
-            <option value="Queued">Queued</option>
-            <option value="Material Prep">Material Prep</option>
-            <option value="In Production">In Production</option>
-            <option value="Quality Check">Quality Check</option>
-            <option value="Completed">Completed</option>
-          </select>
-        </div>
-      </div>
-      <label>Supervisor / Workshop Dept</label>
-      <input id="prodSupervisor" placeholder="Supervisor Name / Department">
-      <label>Manufacturing & QC Instructions</label>
-      <textarea id="prodNotes" placeholder="Special cutting, finishing, or QA notes..."></textarea>
+      <select id="quoteCustomerSelect" onchange="applySelectedCustomer(this.value)"><option value="">-- Choose Customer --</option></select>
+      <label>Customer Name</label>
+      <input id="quoteCustomerName" placeholder="Client or Company Name">
+      <label>Customer Phone</label>
+      <input id="quoteCustomerPhone" placeholder="Phone / Mobile Number">
+      <label>Customer Address</label>
+      <textarea id="quoteCustomerAddress" placeholder="Client Address"></textarea>
     </section>
 
     <section class="panel">
       <h3>
-        <span>Bill of Materials (BOM)</span>
-        <span id="bomCountBadge" style="font-size:11px;color:#64748b;">(1 Material)</span>
+        <span>Document Items</span>
+        <span id="itemCountBadge" style="font-size:11px;color:#64748b;">(1 Item)</span>
       </h3>
-      <div id="bomEditors"></div>
-      <button type="button" id="addBomBtn" style="width:100%;background:#0284c7;margin-top:6px;">+ Add Raw Material</button>
+      <div id="itemEditors"></div>
+      <button type="button" id="addItem" style="width:100%;background:#0284c7;margin-top:6px;">+ Add Line Item</button>
+    </section>
+
+    <section class="panel" id="panel-financials" >
+      <h3>Financial Adjustments & Terms</h3>
+      <div style="display:flex;gap:10px;">
+        <div style="flex:1;"><label>Discount (%)</label><input id="discount" type="number" value="0" min="0" max="100"></div>
+        <div style="flex:1;"><label>Tax (%)</label><input id="tax" type="number" value="0" min="0"></div>
+      </div>
+      <label>Terms & Conditions / Special Notes</label>
+      <textarea id="terms"></textarea>
     </section>
 
     <section class="panel">
@@ -195,7 +173,7 @@
 
     <section class="panel">
       <h3>Document &amp; Data Controls</h3>
-      <button type="button" id="resetCurrentDocBtn" class="btn-secondary">Reset Active Job Card</button>
+      <button type="button" id="resetCurrentDocBtn" class="btn-secondary">Reset Active Document</button>
       <button type="button" id="factoryResetBtn" class="btn-danger">Factory Reset</button>
       <p id="saveStatus" style="font-size:11px;color:#059669;margin-top:10px;font-weight:600;">Auto-save active</p>
     </section>
@@ -204,8 +182,8 @@
   <main class="preview-area">
     <div class="preview-tools">
       <div>
-        <h3 id="previewTitle">Live Production Job Card Preview</h3>
-        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Stage Progress • Bill of Materials (BOM)</span>
+        <h3 id="previewTitle">Live Document Preview</h3>
+        <span style="font-size:12px;color:#64748b;">A4 Print Ready • Auto Page Adjust • Never Chops Signatures</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button type="button" id="btnFitToggle" onclick="togglePaperFit()" class="btn-secondary" style="font-size:12px;padding:8px 12px;">📱 Fit to Screen</button>
@@ -226,7 +204,7 @@
               <div><h1 id="pCompanyName">YOUR COMPANY NAME</h1></div>
             </div>
             <div class="quote-badge-box">
-              <div class="quote-title-tag" id="pDocBadge">PRODUCTION JOB CARD</div>
+              <div class="quote-title-tag" id="pDocBadge">DOCUMENT</div>
               <div class="quote-meta-list" id="pDocMetaList"></div>
               <div id="pStatusContainer"></div>
             </div>
@@ -234,8 +212,8 @@
 
           <div class="client-section">
             <div class="client-card">
-              <h4 id="pClientHeader">Production Order & Job Details</h4>
-              <div class="client-name" id="pCustomerName">Production Item</div>
+              <h4 id="pClientHeader">Prepared For</h4>
+              <div class="client-name" id="pCustomerName">Customer Name</div>
               <div class="client-sub" id="pCustomerPhone"></div>
               <div class="client-sub" id="pCustomerAddress"></div>
             </div>
@@ -248,26 +226,30 @@
 
           <div class="bottom-grid">
             <div class="terms-box">
-              <h4 id="pTermsTitle">Production & Quality Notes</h4>
+              <h4 id="pTermsTitle">Terms & Conditions</h4>
               <p id="pTerms"></p>
               <div id="pExtraInfoBox"></div>
             </div>
             <div class="totals-box" id="pTotalsContainer">
-              <div><span>Total BOM Cost</span><b id="pSubtotal">Rs. 0.00</b></div>
-              <div><span>Order Quantity</span><b id="pDiscount">1 Pcs</b></div>
-              <div><span>Materials Count</span><b id="pTax">0 Items</b></div>
-              <div class="grand"><span>Est. Cost / Unit</span><b id="pGrandTotal">Rs. 0.00</b></div>
+              <div><span>Subtotal</span><b id="pSubtotal">Rs. 0.00</b></div>
+              <div><span>Discount</span><b id="pDiscount">Rs. 0.00</b></div>
+              <div><span>Tax</span><b id="pTax">Rs. 0.00</b></div>
+              <div class="grand"><span>Grand Total</span><b id="pGrandTotal">Rs. 0.00</b></div>
+              <div id="pInvoiceBalanceRows" class="hidden">
+                <div><span>Amount Paid</span><b id="pAmountPaid">Rs. 0.00</b></div>
+                <div class="balance-row"><span>Balance Due</span><b id="pBalanceDue">Rs. 0.00</b></div>
+              </div>
             </div>
           </div>
 
           <div class="signatures">
             <div class="sign-block" id="stampBlock">
               <div class="sign-img-container"><img id="pStamp" alt="Stamp"></div>
-              <p id="pStampLabel">Production Supervisor</p>
+              <p id="pStampLabel">Company Stamp</p>
             </div>
             <div class="sign-block" id="signatureBlock">
               <div class="sign-img-container"><img id="pSignature" alt="Signature"></div>
-              <p id="pSignatureLabel">Quality Control Approved</p>
+              <p id="pSignatureLabel">Authorized Signature</p>
             </div>
           </div>
 
@@ -279,8 +261,8 @@
               <div class="footer-item" id="fWebsiteWrap"><span class="icon">🌐</span><span id="pWebsite"></span></div>
             </div>
             <div class="footer-bottom-line">
-              <span>Internal Manufacturing & Quality Tracking</span>
-              <span id="pDocBottomType">Factory Production Job Card & BOM</span>
+              <span>Thank you for your business!</span>
+              <span id="pDocBottomType">Computer Generated Official Document</span>
             </div>
           </div>
         </div>
@@ -288,29 +270,48 @@
     </div>
   </main>
 </div>
-
-<section id="aboutSection" class="about hidden">
+<section id="aboutSection" class="about hidden" onclick="if(event.target===this)hideAbout()">
   <div class="developer-card">
+    <button type="button" class="dev-modal-close" onclick="hideAbout()" aria-label="Close">✕</button>
     <div class="developer-top">
-      <div class="developer-avatar">SA</div>
-      <span class="developer-badge">SOFTWARE DEVELOPER</span>
+      <div class="developer-avatar-wrap">
+        <div class="developer-avatar">
+          <img src="../assets/images/Developer.png" alt="Shaiekh Fielsouf Ansari" onerror="this.remove();this.parentNode.textContent='SA';">
+        </div>
+        <span class="developer-status-dot" title="Verified Developer">✓</span>
+      </div>
+      <div class="developer-badges">
+        <span class="developer-badge">SOFTWARE DEVELOPER</span>
+        <span class="developer-badge verified">✓ VERIFIED</span>
+      </div>
       <h2>Shaiekh Fielsouf Ansari</h2>
-      <p>Creator & Owner</p>
+      <p>Creator, Owner &amp; Lead Developer · ERP Suite</p>
+      <div class="developer-stats">
+        <div class="developer-stat"><strong>15+</strong><span>Modules</span></div>
+        <div class="developer-stat"><strong>Offline</strong><span>PWA Ready</span></div>
+        <div class="developer-stat"><strong>Local</strong><span>Private Data</span></div>
+      </div>
     </div>
     <div class="developer-body">
-      <h3>Contact Information</h3>
-      <div class="developer-info"><span>GitHub Profile</span><strong><a href="https://github.com/feelsoof123" target="_blank" rel="noopener noreferrer" style="color:var(--primary);text-decoration:none;font-weight:700;">github.com/feelsoof123</a></strong></div>
-      <div class="developer-info"><span>Contact Number 1</span><strong>03331255512</strong></div>
-      <div class="developer-info"><span>Contact Number 2</span><strong>03111855512</strong></div>
-      <div class="developer-info"><span>WhatsApp</span><strong>03111855512</strong></div>
-      <div class="developer-info"><span>JazzCash Payment</span><strong>03000210419</strong></div>
+      <h3><span>📬</span> Contact Information</h3>
+      <div class="developer-info-grid">
+        <div class="developer-info"><span>GitHub Profile</span><strong><a href="https://github.com/feelsoof123" target="_blank" rel="noopener noreferrer">github.com/feelsoof123</a></strong></div>
+        <div class="developer-info"><span>Contact Number 1</span><strong><a href="tel:+923331255512">0333-1255512</a></strong></div>
+        <div class="developer-info"><span>Contact Number 2</span><strong><a href="tel:+923111855512">0311-1855512</a></strong></div>
+        <div class="developer-info"><span>WhatsApp Support</span><strong><a href="https://wa.me/923111855512" target="_blank" rel="noopener noreferrer">0311-1855512</a></strong></div>
+        <div class="developer-info"><span>JazzCash Payment</span><strong>0300-0210419 <button type="button" class="developer-copy-btn" onclick="copyDevText('03000210419', this)">Copy</button></strong></div>
+      </div>
+      <div class="developer-quick-actions">
+        <a href="https://github.com/feelsoof123" target="_blank" rel="noopener noreferrer" class="dev-action-btn github">⭐ GitHub Profile</a>
+        <a href="https://wa.me/923111855512" target="_blank" rel="noopener noreferrer" class="dev-action-btn whatsapp">💬 WhatsApp</a>
+      </div>
       <div class="developer-note">Thank you for using this Enterprise Business ERP Suite. Designed for speed, precision, and professional commercial compliance.</div>
       <div class="developer-copyright">© 2026 Shaiekh Fielsouf Ansari. All Rights Reserved.</div>
+      <button type="button" onclick="hideAbout()" class="back-button">Back to Document Suite</button>
     </div>
-    <button type="button" onclick="hideAbout()" class="back-button">Back to Document Suite</button>
   </div>
 </section>
-<script>window.ACTIVE_MODULE = "production";</script>
-<script src="erp-core.js"></script>
+<script>window.ACTIVE_MODULE = "quotation";</script>
+<script src="../assets/js/erp-core.js"></script>
 </body>
 </html>

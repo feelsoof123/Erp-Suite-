@@ -85,35 +85,52 @@ flowchart LR
 ```
 Erp-Suite-/
 │
-├── 📄 index.html               ← Dashboard / Main Hub (all modules linked here)
-├── 📄 quotation.html           ← Quotation / Price Estimate Maker
-├── 📄 invoice.html             ← Tax / Sales Invoice Generator
-├── 📄 proforma-invoice.html    ← Proforma Invoice (International Trade)
-├── 📄 purchase-order.html      ← Purchase Order (PO) for Vendors
-├── 📄 delivery-challan.html    ← Delivery Challan / Dispatch Note
-├── 📄 fbr-invoice.html         ← FBR Tax Invoice (Pakistan NTN/STRN)
+├── 📄 index.html                  ← Dashboard / Main Hub (root)
+├── 📄 404.html                    ← GitHub Pages 404 Page (redirects legacy links)
+├── 📄 manifest.json               ← PWA Web App Manifest
+├── ⚙️  sw.js                       ← Service Worker (Offline Cache v3.3)
+├── 🖼️  favicon.ico                 ← Root Browser Tab Icon
+├── 🖼️  og-image.png                ← Social Share Preview Image (root)
+├── 📄 .nojekyll                   ← Disables Jekyll on GitHub Pages
+├── 📄 .gitignore                  ← Git Ignore Rules
+├── 📄 CHANGELOG.md                ← Release History
+├── 📄 README.md                   ← Documentation
 │
-├── 📄 production.html          ← Production / Job Card Management
-├── 📄 inventory.html           ← Inventory / Stock Management
-├── 📄 crm.html                 ← CRM / Leads & Customer Pipeline
-├── 📄 accounts.html            ← Accounts / Payment Ledger
-├── 📄 salary-slip.html         ← Employee Salary Slip & Payroll
-├── 📄 expense-voucher.html     ← Business Expense Voucher & Approval
-├── 📄 cash-receipt.html        ← Cash Receipt / Payment Raseed
-├── 📄 cheque-print.html        ← Bank Cheque Printing & Counterfoil
-├── 📄 attendance-sheet.html    ← Monthly Staff Attendance Register
+├── 📁 pages/                      ← 18 ERP Module Pages
+│   ├── quotation.html             ← Quotation / Price Estimate Maker
+│   ├── invoice.html               ← Tax / Sales Invoice Generator
+│   ├── proforma-invoice.html      ← Proforma Invoice (International Trade)
+│   ├── purchase-order.html        ← Purchase Order (PO) for Vendors
+│   ├── delivery-challan.html      ← Delivery Challan / Dispatch Note
+│   ├── fbr-invoice.html           ← FBR Tax Invoice (Pakistan NTN/STRN)
+│   ├── production.html            ← Production / Job Card Management
+│   ├── inventory.html             ← Inventory / Stock Management
+│   ├── crm.html                   ← CRM / Leads & Customer Pipeline
+│   ├── accounts.html              ← Accounts / Payment Ledger
+│   ├── hr.html                    ← HR Management & Payroll
+│   ├── salary-slip.html           ← Employee Salary Slip & Payroll
+│   ├── expense-voucher.html       ← Business Expense Voucher & Approval
+│   ├── cash-receipt.html          ← Cash Receipt / Payment Raseed
+│   ├── cheque-print.html          ← Bank Cheque Printing & Counterfoil
+│   ├── attendance-sheet.html      ← Monthly Staff Attendance Register
+│   ├── reports.html               ← Business Analytics & Reports
+│   └── archive.html               ← Searchable Document Archive
 │
-├── 🎨 erp-style.css            ← Global Stylesheet (A4, Print, Responsive)
-├── ⚙️  erp-core.js              ← Core Engine (all logic, rendering, state)
-│
-├── 🖼️  favicon.ico              ← Browser Tab Icon (ICO format, all sizes)
-├── 🖼️  favicon.png              ← High-res PNG Favicon (64×64)
-├── 🖼️  apple-touch-icon.png     ← iOS Home Screen Icon (180×180)
-├── 🖼️  og-image.png             ← Open Graph / Social Share Preview (1200×630)
-│
-├── 📄 404.html                 ← GitHub Pages Custom 404 Error Page
-├── 📄 .nojekyll                ← Disables Jekyll (required for GitHub Pages)
-└── 📄 README.md                ← This file
+└── 📁 assets/                     ← Styles, Scripts, Images & Icons
+    ├── css/
+    │   └── erp-style.css          ← Global Stylesheet (A4, Print, Responsive)
+    ├── js/
+    │   └── erp-core.js            ← Core Engine (all logic, rendering, state)
+    ├── images/
+    │   └── Developer.png          ← Developer Card Portrait Photo
+    ├── icons/
+    │   ├── favicon.png            ← High-res PNG Favicon (64×64)
+    │   ├── apple-touch-icon.png   ← iOS Home Screen Icon (180×180)
+    │   ├── icon-192.png           ← PWA Icon (192×192)
+    │   └── icon-512.png           ← PWA Icon (512×512)
+    └── screenshots/
+        ├── 01-dashboard.png
+        └── 02-quotation-preview.png
 ```
 
 ---
