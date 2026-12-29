@@ -76,6 +76,7 @@ let companyState = {
   ntn: "",
   brandColor: "#174a83",
   logoData: "",
+  logoSize: 70,
   stampData: "",
   signatureData: "",
   watermarkData: "",
@@ -86,7 +87,8 @@ let companyState = {
   watermarkTextSize: 55,
   watermarkOpacity: 7,
   stampOn: true,
-  signatureOn: true
+  signatureOn: true,
+  barcodeEnabled: false
 };
 
 // MASTER DIRECTORIES
@@ -473,7 +475,8 @@ function renderQuotationAttachmentsPreview() {
   const quoteNo = safeText((q && q.number) || "QT-001");
   const quoteDate = safeText((q && q.date) || "");
   const clientName = safeText((q && q.clientName) || "Valued Customer");
-  const companyName = safeText(($("companyName") && $("companyName").value.trim()) || "YOUR COMPANY NAME");
+  const rawCompanyName = ($("companyName") && $("companyName").value) || "";
+  const companyName = safeText(rawCompanyName.trim() ? rawCompanyName.replace(/\r\n/g, "\n").replace(/\n+$/g, "") : "YOUR COMPANY NAME");
 
   const cards = list.map((att, idx) => {
     const isImg = att.dataUrl && att.dataUrl.startsWith("data:image/");
@@ -496,7 +499,7 @@ function renderQuotationAttachmentsPreview() {
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid var(--primary);padding-bottom:12px;margin-bottom:16px;gap:12px;">
         <div>
-          <div style="font-size:18px;font-weight:800;color:var(--primary);">${companyName}</div>
+          <div style="font-size:18px;font-weight:800;color:var(--primary);white-space:pre-wrap;line-height:1.2;">${companyName}</div>
           <div style="font-size:11.5px;color:#64748b;margin-top:2px;">Prepared For: <strong>${clientName}</strong></div>
         </div>
         <div style="text-align:right;flex-shrink:0;">
@@ -1113,7 +1116,12 @@ function updatePreview() {
     paper.classList.remove("auto-compact");
   }
 
-  $("pCompanyName").textContent = $("companyName").value.trim() || "YOUR COMPANY NAME";
+  const rawCompanyName = $("companyName").value || "";
+  $("pCompanyName").textContent = rawCompanyName.trim()
+    ? rawCompanyName.replace(/\r\n/g, "\n").replace(/\n+$/g, "")
+    : "YOUR COMPANY NAME";
+  const logoH = Math.max(30, Math.min(160, Number(companyState.logoSize) || 70));
+  document.documentElement.style.setProperty("--erp-logo-height", logoH + "px");
   let ntnEl = $("pCompanyNtn");
   if (!ntnEl && $("pCompanyName") && $("pCompanyName").parentNode) {
     ntnEl = document.createElement("div");
@@ -1740,6 +1748,9 @@ function updatePreview() {
   } else {
     $("pInvoiceBalanceRows").classList.add("hidden");
   }
+  if (typeof getErpLang === "function" && getErpLang() === "ur") {
+    translateErpDom($("paper") || document.body);
+  }
 }
 
 // CROSS-PAGE 1-CLICK CONVERSIONS & DOCUMENT HISTORY
@@ -2215,14 +2226,17 @@ function togglePaperFit() {
 // PERSISTENCE (SHARED ACROSS ALL PAGES)
 function syncCompanyStateFromDom() {
   if (!$("companyName")) return;
+  const logoSizeVal = $("logoSizeRange") ? Number($("logoSizeRange").value) : (Number(companyState.logoSize) || 70);
   companyState = {
     name: $("companyName").value,
     address: $("companyAddress").value,
     phone: $("companyPhone").value,
     email: $("companyEmail").value,
     website: $("companyWebsite").value,
+    ntn: companyState.ntn || "",
     brandColor: $("brandColor").value,
     logoData,
+    logoSize: Math.max(30, Math.min(160, logoSizeVal || 70)),
     stampData,
     signatureData,
     watermarkData,
@@ -2233,7 +2247,8 @@ function syncCompanyStateFromDom() {
     watermarkTextSize: $("watermarkTextSize").value,
     watermarkOpacity: $("watermarkOpacity").value,
     stampOn: $("stampOn").checked,
-    signatureOn: $("signatureOn").checked
+    signatureOn: $("signatureOn").checked,
+    barcodeEnabled: Boolean(companyState.barcodeEnabled)
   };
 }
 
@@ -2241,6 +2256,8 @@ function applyCompanyStateToDom() {
   if (companyState.brandColor) {
     document.documentElement.style.setProperty("--primary", companyState.brandColor);
   }
+  const logoH = Math.max(30, Math.min(160, Number(companyState.logoSize) || 70));
+  document.documentElement.style.setProperty("--erp-logo-height", logoH + "px");
   if (!$("companyName")) return;
   $("companyName").value = companyState.name || "";
   $("companyAddress").value = companyState.address || "";
@@ -2248,6 +2265,10 @@ function applyCompanyStateToDom() {
   $("companyEmail").value = companyState.email || "";
   $("companyWebsite").value = companyState.website || "";
   if (companyState.brandColor) $("brandColor").value = companyState.brandColor;
+  if ($("logoSizeRange")) {
+    $("logoSizeRange").value = logoH;
+    if ($("logoSizeVal")) $("logoSizeVal").textContent = logoH + "px";
+  }
   $("watermarkOn").checked = companyState.watermarkOn ?? true;
   $("watermarkMode").value = companyState.watermarkMode || "image";
   $("watermarkText").value = companyState.watermarkText || "";
@@ -2445,7 +2466,10 @@ function syncInvoiceStockOut() {
     if (outQty <= 0) return;
 
     const target = inventory.find(p =>
+      (item.barcode && p.barcode && p.barcode.toLowerCase() === String(item.barcode).toLowerCase()) ||
+      (item.sku && p.sku && p.sku.toLowerCase() === String(item.sku).toLowerCase()) ||
       (p.sku && p.sku.toLowerCase() === desc.toLowerCase()) ||
+      (p.barcode && p.barcode.toLowerCase() === desc.toLowerCase()) ||
       (p.name && p.name.toLowerCase() === desc.toLowerCase())
     );
     if (!target) {
@@ -3543,6 +3567,7 @@ function initInventoryPage() {
     editingInvId = "";
     $("invEditId").value = "";
     $("invSku").value = "";
+    if ($("invBarcode")) $("invBarcode").value = "";
     $("invName").value = "";
     $("invCategory").value = "General";
     $("invUnit").value = "Pcs";
@@ -3588,7 +3613,7 @@ function initInventoryPage() {
       if (filter === "low" && !isLow) return false;
       if (whFilter !== "all" && String(it.warehouse || "") !== whFilter) return false;
       if (!query) return true;
-      return [it.sku, it.name, it.category, it.warehouse].some(v => String(v || "").toLowerCase().includes(query));
+      return [it.sku, it.barcode, it.name, it.category, it.warehouse].some(v => String(v || "").toLowerCase().includes(query));
     });
 
     $("invTableBody").innerHTML = filtered.length ? filtered.map(it => {
@@ -3599,14 +3624,15 @@ function initInventoryPage() {
       const margin = (Number(it.sellPrice) || 0) - (Number(it.costPrice) || 0);
       return `
         <tr>
-          <td><strong>${safeText(it.sku)}</strong></td>
-          <td><div style="font-weight:700;color:#0f172a;">${safeText(it.name)}</div><div style="font-size:11px;color:#64748b;">${safeText(it.category || "General")} • ${safeText(it.warehouse || "Main")}</div></td>
+          <td><strong>${safeText(it.sku)}</strong>${companyState.barcodeEnabled && it.barcode ? `<div style="font-size:10px;color:#0284c7;font-family:monospace;">║▌ ${safeText(it.barcode)}</div>` : ""}</td>
+          <td><div style="font-weight:700;">${safeText(it.name)}</div><div style="font-size:11px;color:#64748b;">${safeText(it.category || "General")} • ${safeText(it.warehouse || "Main")}</div></td>
           <td><strong>${fmtQty(q)}</strong> ${safeText(it.unit)} <div style="font-size:10.5px;color:#64748b;">Min: ${fmtQty(r)}</div></td>
           <td>Rs. ${money(it.costPrice)} / ${money(it.sellPrice)}</td>
           <td style="font-weight:700;color:${margin >= 0 ? "#059669" : "#dc2626"};">Rs. ${money(margin)}</td>
           <td><strong>Rs. ${money(val)}</strong></td>
           <td><span class="badge-pill ${isLow ? "badge-low" : "badge-ok"}">${isLow ? "Low Stock" : "In Stock"}</span></td>
           <td class="no-print-mgmt" style="white-space:nowrap;">
+            ${companyState.barcodeEnabled ? `<button type="button" class="btn-xs" style="background:#0284c7;color:#fff;" data-inv-label="${safeText(it.id)}" title="Print Barcode Label">🏷️</button>` : ""}
             <button type="button" class="btn-xs btn-success" data-inv-in="${safeText(it.id)}">+In</button>
             <button type="button" class="btn-xs btn-secondary" data-inv-out="${safeText(it.id)}">-Out</button>
             <button type="button" class="btn-xs" data-inv-edit="${safeText(it.id)}">Edit</button>
@@ -3629,9 +3655,13 @@ function initInventoryPage() {
     const name = $("invName").value.trim();
     if (!name) { alert("Please enter item name."); $("invName").focus(); return; }
     const sku = $("invSku").value.trim() || getSequenceNumber("SKU");
+    const existingItem = editingInvId ? (managementData.inventory || []).find(x => x.id === editingInvId) : null;
+    const rawBarcode = $("invBarcode") ? $("invBarcode").value.trim() : (existingItem?.barcode || "");
+    const barcode = rawBarcode || (companyState.barcodeEnabled ? generateErpBarcode(sku) : "");
     const obj = {
       id: editingInvId || ("inv_" + Date.now()),
       sku,
+      barcode,
       name,
       category: $("invCategory").value.trim() || "General",
       unit: $("invUnit").value.trim() || "Pcs",
@@ -3662,6 +3692,13 @@ function initInventoryPage() {
     const outId = e.target.dataset.invOut;
     const editId = e.target.dataset.invEdit;
     const delId = e.target.dataset.invDel;
+    const labelId = e.target.dataset.invLabel;
+
+    if (labelId) {
+      const item = managementData.inventory.find(x => x.id === labelId);
+      if (item) printBarcodeLabels([item]);
+      return;
+    }
 
     if (inId || outId) {
       const id = inId || outId;
@@ -3691,6 +3728,7 @@ function initInventoryPage() {
       editingInvId = item.id;
       $("invEditId").value = item.id;
       $("invSku").value = item.sku || "";
+      if ($("invBarcode")) $("invBarcode").value = item.barcode || "";
       $("invName").value = item.name || "";
       $("invCategory").value = item.category || "General";
       $("invUnit").value = item.unit || "Pcs";
@@ -4322,6 +4360,239 @@ function runGlobalSearch(q) {
   `).join("") || `<p style="color:#64748b;text-align:center;padding:16px 0;">No matching records found.</p>`;
 }
 
+const ERP_THEME_KEY = "erp_theme_mode";
+const ERP_LANG_KEY = "erp_lang_mode";
+
+const ERP_UR_DICT = {
+  // Navigation & Shell
+  "Main Workspace": "مرکزی ورک اسپیس",
+  "Business Documents": "کاروباری دستاویزات",
+  "Operations & CRM": "آپریشنز اور سی آر ایم",
+  "HR & Finance": "ایچ آر اور فنانس",
+  "System": "سسٹم",
+  "Dashboard": "ڈیش بورڈ",
+  "Business Analytics": "کاروباری تجزیہ",
+  "Document Archive": "دستاویزات کا آرکائیو",
+  "Quotation": "کوٹیشن",
+  "Tax Invoice": "ٹیکس انوائس",
+  "Proforma Invoice": "پروفارما انوائس",
+  "Purchase Order": "پرچیز آرڈر",
+  "Delivery Challan": "ڈیلیوری چالان",
+  "FBR Invoice": "ایف بی آر انوائس",
+  "Inventory": "انوینٹری / اسٹاک",
+  "Production": "پروڈکشن",
+  "CRM": "کسٹمر مینجمنٹ",
+  "Accounts": "اکاؤنٹس / کھاتہ",
+  "HR Management": "ایچ آر مینجمنٹ",
+  "Salary Slip": "تنخواہ کی پرچی",
+  "Attendance": "حاضری رجسٹر",
+  "Expenses": "اخراجات",
+  "Cash Receipt": "کیش رسید",
+  "Cheque Printing": "چیک پرنٹنگ",
+  "Settings & Branding": "سیٹنگز اور برانڈنگ",
+  "Edit ERP PDF": "ای آر پی پی ڈی ایف ایڈٹ",
+  "Export Backup": "بیک اپ ایکسپورٹ",
+  "Restore Backup": "بیک اپ بحال کریں",
+  "Google Drive Sync": "گوگل ڈرائیو سنک",
+  "Your Data is Safe!": "آپ کا ڈیٹا محفوظ ہے!",
+  "● Auto-saved locally": "● مقامی طور پر محفوظ",
+  "☰ Modules": "☰ ماڈیولز",
+  "🔍 Search": "🔍 تلاش",
+  "📲 Install App": "📲 ایپ انسٹال",
+  "✓ App Installed": "✓ ایپ انسٹال ہے",
+  "🟢 Online": "🟢 آن لائن",
+  "🟠 Offline": "🟠 آف لائن",
+  "🌙 Dark": "🌙 ڈارک",
+  "☀️ Light": "☀️ لائٹ",
+
+  // Dashboard & Reports
+  "Enterprise Business Control Center": "انٹرپرائز بزنس کنٹرول سینٹر",
+  "Grow your business with smart offline management tools.": "اسمارٹ آف لائن مینجمنٹ ٹولز کے ساتھ اپنے کاروبار کو بڑھائیں۔",
+  "Load Sample Data": "سیمپل ڈیٹا لوڈ کریں",
+  "Clear Demo Data": "ڈیمو ڈیٹا صاف کریں",
+  "Total Invoices": "کل انوائسز",
+  "Total Quotations": "کل کوٹیشنز",
+  "Pending Receivables": "واجب الوصول رقم",
+  "Inventory Value": "اسٹاک کی مالیت",
+  "Stock Items": "اسٹاک آئٹمز",
+  "Customers": "کسٹمرز",
+  "Suppliers": "سپلائرز",
+  "Employees": "ملازمین",
+  "Open Module →": "ماڈیول کھولیں ←",
+  "Business Analytics & Reports": "کاروباری تجزیہ اور رپورٹس",
+  "Revenue": "آمدنی",
+  "Net Profit": "خالص منافع",
+  "Sales Summary": "فروخت کا خلاصہ",
+  "Recent Documents": "حالیہ دستاویزات",
+
+  // Company Profile & Settings
+  "Company Profile": "کمپنی پروفائل",
+  "Shared across all pages": "تمام صفحات پر مشترک",
+  "Company Name": "کمپنی کا نام",
+  "Company / Business Name": "کمپنی / کاروبار کا نام",
+  "Company Address (Shows in Footer)": "کمپنی کا پتہ (فوٹر میں ظاہر ہوگا)",
+  "Address": "پتہ",
+  "Phone / UAN (Shows in Footer)": "فون / یو اے این (فوٹر میں ظاہر ہوگا)",
+  "Phone": "فون",
+  "Email (Shows in Footer)": "ای میل (فوٹر میں ظاہر ہوگا)",
+  "Email": "ای میل",
+  "Website (Shows in Footer)": "ویب سائٹ (فوٹر میں ظاہر ہوگی)",
+  "Website": "ویب سائٹ",
+  "NTN / Tax ID": "این ٹی این / ٹیکس نمبر",
+  "Brand Color": "برانڈ کا رنگ",
+  "Brand Theme Accent Color": "برانڈ تھیم کا رنگ",
+  "Company Logo (Header Left)": "کمپنی لوگو (ہیڈر بائیں طرف)",
+  "Logo Size (Header)": "لوگو کا سائز (ہیڈر)",
+  "Save Settings": "سیٹنگز محفوظ کریں",
+  "Cancel": "منسوخ کریں",
+  "Clear": "صاف کریں",
+  "Show Stamp": "مہر دکھائیں",
+  "Show Signature": "دستخط دکھائیں",
+  "Enable Document Watermark": "دستاویز واٹر مارک فعال کریں",
+  "Image Watermark": "تصویری واٹر مارک",
+  "Text Watermark": "تحریری واٹر مارک",
+
+  // Document Editor & Preview / Print
+  "Document Items": "دستاویز کے آئٹمز",
+  "+ Add Line Item": "+ نیا آئٹم شامل کریں",
+  "Tax Invoice Details": "ٹیکس انوائس کی تفصیلات",
+  "Quotation Details": "کوٹیشن کی تفصیلات",
+  "Invoice Number": "انوائس نمبر",
+  "Invoice Date": "انوائس کی تاریخ",
+  "Due Date": "آخری تاریخ",
+  "Payment Status": "ادائیگی کی حیثیت",
+  "Amount Paid (Rs.)": "ادا شدہ رقم (روپے)",
+  "Select Saved Customer": "محفوظ کسٹمر منتخب کریں",
+  "Billed To (Customer Name)": "بل بنام (کسٹمر کا نام)",
+  "Customer Phone": "کسٹمر فون",
+  "Billing Address": "بلنگ کا پتہ",
+  "Bank Wire / Payment Details": "بینک / ادائیگی کی تفصیلات",
+  "YOUR COMPANY NAME": "آپ کی کمپنی کا نام",
+  "QUOTATION": "کوٹیشن",
+  "TAX INVOICE": "ٹیکس انوائس",
+  "PROFORMA INVOICE": "پروفارما انوائس",
+  "PURCHASE ORDER": "پرچیز آرڈر",
+  "DELIVERY CHALLAN": "ڈیلیوری چالان",
+  "FBR TAX INVOICE": "ایف بی آر ٹیکس انوائس",
+  "CASH RECEIPT": "کیش رسید",
+  "EXPENSE VOUCHER": "اخراجات واؤچر",
+  "SALARY SLIP": "تنخواہ کی پرچی",
+  "Quotation Prepared For": "کوٹیشن برائے",
+  "Billed To": "بل بنام",
+  "Ship To": "ترسیل کا پتہ",
+  "Description": "تفصیل",
+  "Item / Description": "آئٹم / تفصیل",
+  "Qty": "تعداد",
+  "Unit": "یونٹ",
+  "Rate": "نرخ",
+  "Amount": "رقم",
+  "Subtotal": "ذیلی کل",
+  "Discount": "رعایت",
+  "Tax": "ٹیکس",
+  "Total": "کل رقم",
+  "Grand Total": "مجموعی کل",
+  "Amount Paid": "ادا شدہ رقم",
+  "Balance Due": "بقایا رقم",
+  "Notes": "نوٹس",
+  "Terms & Conditions": "شرائط و ضوابط",
+  "Company Stamp": "کمپنی مہر",
+  "Authorized Signature": "مجاز دستخط",
+  "UNPAID": "غیر ادا شدہ",
+  "PARTIAL": "جزوی ادا شدہ",
+  "PAID": "مکمل ادا شدہ"
+};
+
+function getErpLang() {
+  try { return localStorage.getItem(ERP_LANG_KEY) === "ur" ? "ur" : "en"; } catch (_) { return "en"; }
+}
+
+function translateErpDom(root = document.body) {
+  if (!root) return;
+  const lang = getErpLang();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      const tag = parent.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || tag === "OPTION") return NodeFilter.FILTER_REJECT;
+      if (parent.closest && parent.closest("input, textarea")) return NodeFilter.FILTER_REJECT;
+      const txt = node.nodeValue;
+      if (!txt || !txt.trim()) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+
+  for (const node of nodes) {
+    if (node._erpOrigText === undefined) {
+      node._erpOrigText = node.nodeValue;
+    }
+    const orig = node._erpOrigText;
+    const trimmed = orig.trim();
+    if (lang === "ur") {
+      const ur = ERP_UR_DICT[trimmed];
+      if (ur) {
+        const lead = orig.match(/^\s*/)[0];
+        const trail = orig.match(/\s*$/)[0];
+        node.nodeValue = lead + ur + trail;
+      }
+    } else {
+      if (node.nodeValue !== orig) node.nodeValue = orig;
+    }
+  }
+}
+
+function applyErpLanguage(lang) {
+  const mode = lang === "ur" ? "ur" : "en";
+  document.documentElement.lang = mode;
+  document.documentElement.dir = mode === "ur" ? "rtl" : "ltr";
+  document.documentElement.setAttribute("data-erp-lang", mode);
+  try { localStorage.setItem(ERP_LANG_KEY, mode); } catch (_) {}
+  const btn = $("erpLangBtn");
+  if (btn) {
+    btn.innerHTML = mode === "ur" ? "🌐 English" : "🌐 اردو";
+    btn.title = mode === "ur" ? "Switch to English (LTR)" : "اردو میں تبدیل کریں (RTL)";
+  }
+  translateErpDom(document.body);
+}
+
+function toggleErpLanguage() {
+  const next = getErpLang() === "ur" ? "en" : "ur";
+  applyErpLanguage(next);
+  showErpToast(next === "ur" ? "زبان اردو (RTL) میں تبدیل ہو گئی" : "Language switched to English (LTR)", "info");
+}
+
+// Apply saved language direction immediately on script load
+(() => {
+  const l = getErpLang();
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === "ur" ? "rtl" : "ltr";
+  document.documentElement.setAttribute("data-erp-lang", l);
+})();
+
+function applyErpTheme(mode) {
+  const theme = mode === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-erp-theme", theme);
+  try { localStorage.setItem(ERP_THEME_KEY, theme); } catch (_) {}
+  const btn = $("erpThemeBtn");
+  if (btn) {
+    btn.innerHTML = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+    btn.title = theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode";
+  }
+}
+
+function toggleErpTheme() {
+  const current = document.documentElement.getAttribute("data-erp-theme") === "dark" ? "dark" : "light";
+  const next = current === "dark" ? "light" : "dark";
+  applyErpTheme(next);
+  showErpToast(next === "dark" ? "Dark Mode enabled" : "Light Mode enabled", "info");
+}
+
+// Apply saved theme immediately on script load to avoid flash
+applyErpTheme((() => { try { return localStorage.getItem(ERP_THEME_KEY); } catch (_) { return "light"; } })());
+
 function openErpSettingsModal() {
   const modal = $("erpSettingsModal");
   if (!modal) return;
@@ -4332,27 +4603,72 @@ function openErpSettingsModal() {
   if ($("setCompWebsite")) $("setCompWebsite").value = companyState.website || "";
   if ($("setCompNtn")) $("setCompNtn").value = companyState.ntn || "";
   if ($("setBrandColor")) $("setBrandColor").value = companyState.brandColor || "#174a83";
-  if ($("setCompLogoPreview")) {
-    $("setCompLogoPreview").src = companyState.logoData || logoData || "";
-    $("setCompLogoPreview").style.display = (companyState.logoData || logoData) ? "block" : "none";
-  }
+
+  const logoH = Math.max(30, Math.min(160, Number(companyState.logoSize) || 70));
+  if ($("setCompLogoSize")) $("setCompLogoSize").value = logoH;
+  if ($("setCompLogoSizeVal")) $("setCompLogoSizeVal").textContent = logoH + "px";
+
+  const setImgPrev = (id, src) => {
+    const el = $(id);
+    if (!el) return;
+    el.src = src || "";
+    el.style.display = src ? "block" : "none";
+  };
+  setImgPrev("setCompLogoPreview", companyState.logoData || logoData || "");
+  setImgPrev("setCompStampPreview", companyState.stampData || stampData || "");
+  setImgPrev("setCompSigPreview", companyState.signatureData || signatureData || "");
+  setImgPrev("setCompWatermarkPreview", companyState.watermarkData || watermarkData || "");
+
+  if ($("setStampOn")) $("setStampOn").checked = companyState.stampOn ?? true;
+  if ($("setSignatureOn")) $("setSignatureOn").checked = companyState.signatureOn ?? true;
+  if ($("setWatermarkOn")) $("setWatermarkOn").checked = companyState.watermarkOn ?? true;
+  if ($("setWatermarkMode")) $("setWatermarkMode").value = companyState.watermarkMode || "image";
+  if ($("setWatermarkText")) $("setWatermarkText").value = companyState.watermarkText || "";
+  if ($("setWatermarkTextColor")) $("setWatermarkTextColor").value = companyState.watermarkTextColor || "#999999";
+  if ($("setWatermarkTextSize")) $("setWatermarkTextSize").value = companyState.watermarkTextSize || 55;
+  if ($("setWatermarkOpacity")) $("setWatermarkOpacity").value = companyState.watermarkOpacity || 7;
+  if ($("setWatermarkOpacityVal")) $("setWatermarkOpacityVal").textContent = (companyState.watermarkOpacity || 7) + "%";
+  if ($("setBarcodeEnabled")) $("setBarcodeEnabled").checked = Boolean(companyState.barcodeEnabled);
+  toggleSettingsWatermarkMode();
+
   modal.classList.add("open");
 }
 
+function toggleSettingsWatermarkMode() {
+  const mode = $("setWatermarkMode") ? $("setWatermarkMode").value : "image";
+  if ($("setWatermarkImgRow")) $("setWatermarkImgRow").style.display = mode === "image" ? "flex" : "none";
+  if ($("setWatermarkTxtRow")) $("setWatermarkTxtRow").style.display = mode === "text" ? "block" : "none";
+}
+
 function saveErpSettingsFromModal() {
-  companyState.name = ($("setCompName") ? $("setCompName").value : "").trim();
+  const rawName = $("setCompName") ? $("setCompName").value : "";
+  companyState.name = rawName.trim() ? rawName.replace(/\r\n/g, "\n").replace(/\n+$/g, "") : "";
   companyState.address = ($("setCompAddress") ? $("setCompAddress").value : "").trim();
   companyState.phone = ($("setCompPhone") ? $("setCompPhone").value : "").trim();
   companyState.email = ($("setCompEmail") ? $("setCompEmail").value : "").trim();
   companyState.website = ($("setCompWebsite") ? $("setCompWebsite").value : "").trim();
   companyState.ntn = ($("setCompNtn") ? $("setCompNtn").value : "").trim();
   companyState.brandColor = ($("setBrandColor") ? $("setBrandColor").value : "") || "#174a83";
+  companyState.logoSize = Math.max(30, Math.min(160, Number($("setCompLogoSize")?.value) || 70));
+
+  if ($("setStampOn")) companyState.stampOn = $("setStampOn").checked;
+  if ($("setSignatureOn")) companyState.signatureOn = $("setSignatureOn").checked;
+  if ($("setWatermarkOn")) companyState.watermarkOn = $("setWatermarkOn").checked;
+  if ($("setWatermarkMode")) companyState.watermarkMode = $("setWatermarkMode").value;
+  if ($("setWatermarkText")) companyState.watermarkText = $("setWatermarkText").value;
+  if ($("setWatermarkTextColor")) companyState.watermarkTextColor = $("setWatermarkTextColor").value;
+  if ($("setWatermarkTextSize")) companyState.watermarkTextSize = $("setWatermarkTextSize").value;
+  if ($("setWatermarkOpacity")) companyState.watermarkOpacity = $("setWatermarkOpacity").value;
+  if ($("setBarcodeEnabled")) companyState.barcodeEnabled = $("setBarcodeEnabled").checked;
+
   document.documentElement.style.setProperty("--primary", companyState.brandColor);
-  if ($("companyName")) applyCompanyStateToDom();
+  document.documentElement.style.setProperty("--erp-logo-height", companyState.logoSize + "px");
+  applyCompanyStateToDom();
   writeStorageState(true);
   refreshActiveModuleUi();
+  if (typeof initOptionalBarcodeSystem === "function") initOptionalBarcodeSystem();
   if ($("erpSettingsModal")) $("erpSettingsModal").classList.remove("open");
-  showErpToast("Company settings & theme color saved.", "success");
+  showErpToast("Company settings, branding & theme saved.", "success");
 }
 
 function injectEnterpriseShell() {
@@ -4467,10 +4783,30 @@ function injectEnterpriseShell() {
         }
       };
 
+      const langBtn = document.createElement("button");
+      langBtn.type = "button";
+      langBtn.id = "erpLangBtn";
+      langBtn.className = "erp-shell-btn";
+      const isUrNow = getErpLang() === "ur";
+      langBtn.innerHTML = isUrNow ? "🌐 English" : "🌐 اردو";
+      langBtn.title = isUrNow ? "Switch to English (LTR)" : "اردو میں تبدیل کریں (RTL)";
+      langBtn.onclick = toggleErpLanguage;
+
+      const themeBtn = document.createElement("button");
+      themeBtn.type = "button";
+      themeBtn.id = "erpThemeBtn";
+      themeBtn.className = "erp-shell-btn";
+      const isDarkNow = document.documentElement.getAttribute("data-erp-theme") === "dark";
+      themeBtn.innerHTML = isDarkNow ? "☀️ Light" : "🌙 Dark";
+      themeBtn.title = isDarkNow ? "Switch to Light Mode" : "Switch to Dark Mode";
+      themeBtn.onclick = toggleErpTheme;
+
       rightBar.prepend(installBtn);
       rightBar.prepend(rbBtn);
       rightBar.prepend(alertBtn);
       rightBar.prepend(searchBtn);
+      rightBar.prepend(themeBtn);
+      rightBar.prepend(langBtn);
       rightBar.prepend(netPill);
     }
   }
@@ -4609,9 +4945,9 @@ function injectEnterpriseShell() {
           <h3>⚙️ Company Settings &amp; ERP Theme</h3>
           <button type="button" class="erp-modal-close" onclick="document.getElementById('erpSettingsModal').classList.remove('open')">✕</button>
         </div>
-        <div class="erp-modal-body">
-          <label>Company / Business Name</label>
-          <input type="text" id="setCompName" placeholder="e.g. Al-Noor Traders">
+        <div class="erp-modal-body" style="overflow-y:auto;">
+          <label>Company / Business Name <small style="color:#64748b;font-weight:500;">(Enter / Ctrl+Shift+Enter se nayi line, Space se fasla adjust karein)</small></label>
+          <textarea id="setCompName" rows="2" placeholder="e.g. Al-Noor&#10;Traders"></textarea>
           <label>Address</label>
           <textarea id="setCompAddress" rows="2" placeholder="Street, City, Pakistan"></textarea>
           <div style="display:flex;gap:10px;">
@@ -4623,13 +4959,80 @@ function injectEnterpriseShell() {
             <div style="flex:1;"><label>NTN / Tax ID</label><input type="text" id="setCompNtn" placeholder="e.g. 1234567-8"></div>
             <div style="width:110px;"><label>Brand Color</label><input type="color" id="setBrandColor" value="#174a83"></div>
           </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+          <div style="font-size:12px;font-weight:800;color:var(--text-dark);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;">Logo, Stamp, Signature &amp; Watermark</div>
+
           <div style="display:flex;gap:10px;align-items:center;margin-top:8px;">
             <div style="flex:1;">
               <label>Company Logo (Auto-used on all A4 Printouts)</label>
               <input type="file" id="setCompLogoInput" accept="image/*" style="padding:6px;">
             </div>
             <img id="setCompLogoPreview" alt="Logo" style="height:44px;max-width:90px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;padding:3px;display:none;">
+            <button type="button" class="btn-secondary" id="setCompLogoClear" style="width:auto;margin:0;padding:6px 10px;font-size:11px;">Clear</button>
           </div>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:6px;">
+            <label style="margin:0;min-width:110px;">Logo Size: <strong id="setCompLogoSizeVal">70px</strong></label>
+            <input type="range" id="setCompLogoSize" min="30" max="150" value="70" style="flex:1;margin:0;">
+          </div>
+
+          <div style="display:flex;gap:10px;align-items:center;margin-top:10px;">
+            <div style="flex:1;">
+              <label style="display:flex;justify-content:space-between;align-items:center;">
+                <span>Company Stamp (PNG/Transparent recommended)</span>
+                <span style="font-weight:600;font-size:11px;"><input type="checkbox" id="setStampOn" style="width:auto;margin:0 4px 0 0;vertical-align:middle;">Show Stamp</span>
+              </label>
+              <input type="file" id="setCompStampInput" accept="image/*" style="padding:6px;">
+            </div>
+            <img id="setCompStampPreview" alt="Stamp" style="height:44px;max-width:90px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;padding:3px;display:none;">
+            <button type="button" class="btn-secondary" id="setCompStampClear" style="width:auto;margin:0;padding:6px 10px;font-size:11px;">Clear</button>
+          </div>
+
+          <div style="display:flex;gap:10px;align-items:center;margin-top:10px;">
+            <div style="flex:1;">
+              <label style="display:flex;justify-content:space-between;align-items:center;">
+                <span>Authorized Signature</span>
+                <span style="font-weight:600;font-size:11px;"><input type="checkbox" id="setSignatureOn" style="width:auto;margin:0 4px 0 0;vertical-align:middle;">Show Signature</span>
+              </label>
+              <input type="file" id="setCompSigInput" accept="image/*" style="padding:6px;">
+            </div>
+            <img id="setCompSigPreview" alt="Signature" style="height:44px;max-width:90px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;padding:3px;display:none;">
+            <button type="button" class="btn-secondary" id="setCompSigClear" style="width:auto;margin:0;padding:6px 10px;font-size:11px;">Clear</button>
+          </div>
+
+          <div class="erp-settings-subbox" style="margin-top:10px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+            <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;">
+              <label style="margin:0;font-weight:700;"><input type="checkbox" id="setWatermarkOn" style="width:auto;margin:0 6px 0 0;vertical-align:middle;">Enable Document Watermark</label>
+              <select id="setWatermarkMode" style="width:auto;margin:0;padding:4px 8px;">
+                <option value="image">Image Watermark</option>
+                <option value="text">Text Watermark</option>
+              </select>
+            </div>
+            <div id="setWatermarkImgRow" style="display:flex;gap:10px;align-items:center;margin-top:8px;">
+              <input type="file" id="setCompWatermarkInput" accept="image/*" style="flex:1;padding:6px;">
+              <img id="setCompWatermarkPreview" alt="Watermark" style="height:40px;max-width:80px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;padding:3px;display:none;">
+              <button type="button" class="btn-secondary" id="setCompWatermarkClear" style="width:auto;margin:0;padding:6px 10px;font-size:11px;">Clear</button>
+            </div>
+            <div id="setWatermarkTxtRow" style="display:none;margin-top:8px;">
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input type="text" id="setWatermarkText" placeholder="e.g. CONFIDENTIAL / COMPANY NAME" style="flex:1;margin:0;">
+                <input type="color" id="setWatermarkTextColor" value="#999999" style="width:48px;margin:0;padding:2px;" title="Watermark Color">
+                <input type="number" id="setWatermarkTextSize" min="20" max="120" value="55" style="width:70px;margin:0;" title="Font Size (px)">
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:8px;">
+              <label style="margin:0;min-width:120px;">Opacity: <strong id="setWatermarkOpacityVal">7%</strong></label>
+              <input type="range" id="setWatermarkOpacity" min="3" max="30" value="7" style="flex:1;margin:0;">
+            </div>
+          </div>
+
+          <div class="erp-settings-subbox" style="margin-top:10px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+            <label style="margin:0;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="setBarcodeEnabled" style="width:auto;margin:0;">
+              <span>Enable Optional Barcode System (Inventory Labels &amp; Invoice Scanner)</span>
+            </label>
+          </div>
+
           <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
             <button type="button" class="btn-secondary" style="width:auto;margin:0;" onclick="document.getElementById('erpSettingsModal').classList.remove('open')">Cancel</button>
             <button type="button" style="width:auto;margin:0;" id="erpSaveSettingsBtn">Save Settings</button>
@@ -4722,36 +5125,96 @@ function injectEnterpriseShell() {
   if ($("erpSaveSettingsBtn")) {
     $("erpSaveSettingsBtn").onclick = saveErpSettingsFromModal;
   }
-  if ($("setCompLogoInput")) {
-    $("setCompLogoInput").addEventListener("change", function () {
-      const file = this.files && this.files[0];
-      if (!file) return;
-      if (!file.type || !file.type.startsWith("image/")) {
-        showErpToast("Please select a valid image file.", "warn");
+  function bindSettingsImageUpload(inputId, previewId, clearId, stateKey, labelText) {
+    const inputEl = $(inputId);
+    const previewEl = $(previewId);
+    const clearEl = $(clearId);
+    if (inputEl) {
+      inputEl.addEventListener("change", function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+        if (!file.type || !file.type.startsWith("image/")) {
+          showErpToast("Please select a valid image file.", "warn");
+          this.value = "";
+          return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          showErpToast("Image must be under 5 MB.", "warn");
+          this.value = "";
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          if (!dataUrl.startsWith("data:image/")) return;
+          if (stateKey === "logoData") logoData = dataUrl;
+          if (stateKey === "stampData") stampData = dataUrl;
+          if (stateKey === "signatureData") signatureData = dataUrl;
+          if (stateKey === "watermarkData") watermarkData = dataUrl;
+          companyState[stateKey] = dataUrl;
+          if (previewEl) {
+            previewEl.src = dataUrl;
+            previewEl.style.display = "block";
+          }
+          writeStorageState(true);
+          if ($("companyName")) updatePreview();
+          showErpToast(labelText + " updated for all printouts!", "success");
+        };
+        reader.readAsDataURL(file);
         this.value = "";
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        showErpToast("Image must be under 5 MB.", "warn");
-        this.value = "";
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const dataUrl = String(reader.result || "");
-        if (!dataUrl.startsWith("data:image/")) return;
-        logoData = dataUrl;
-        companyState.logoData = dataUrl;
-        if ($("setCompLogoPreview")) {
-          $("setCompLogoPreview").src = dataUrl;
-          $("setCompLogoPreview").style.display = "block";
+      });
+    }
+    if (clearEl) {
+      clearEl.addEventListener("click", () => {
+        if (stateKey === "logoData") logoData = "";
+        if (stateKey === "stampData") stampData = "";
+        if (stateKey === "signatureData") signatureData = "";
+        if (stateKey === "watermarkData") watermarkData = "";
+        companyState[stateKey] = "";
+        if (previewEl) {
+          previewEl.src = "";
+          previewEl.style.display = "none";
         }
         writeStorageState(true);
         if ($("companyName")) updatePreview();
-        showErpToast("Company logo updated for all printouts!", "success");
-      };
-      reader.readAsDataURL(file);
-      this.value = "";
+        showErpToast(labelText + " removed.", "info");
+      });
+    }
+  }
+
+  bindSettingsImageUpload("setCompLogoInput", "setCompLogoPreview", "setCompLogoClear", "logoData", "Company logo");
+  bindSettingsImageUpload("setCompStampInput", "setCompStampPreview", "setCompStampClear", "stampData", "Company stamp");
+  bindSettingsImageUpload("setCompSigInput", "setCompSigPreview", "setCompSigClear", "signatureData", "Authorized signature");
+  bindSettingsImageUpload("setCompWatermarkInput", "setCompWatermarkPreview", "setCompWatermarkClear", "watermarkData", "Document watermark");
+
+  if ($("setCompLogoSize")) {
+    $("setCompLogoSize").addEventListener("input", function () {
+      const val = Math.max(30, Math.min(160, Number(this.value) || 70));
+      if ($("setCompLogoSizeVal")) $("setCompLogoSizeVal").textContent = val + "px";
+      companyState.logoSize = val;
+      document.documentElement.style.setProperty("--erp-logo-height", val + "px");
+      if ($("logoSizeRange")) $("logoSizeRange").value = val;
+      if ($("logoSizeVal")) $("logoSizeVal").textContent = val + "px";
+    });
+  }
+  if ($("setWatermarkMode")) {
+    $("setWatermarkMode").addEventListener("change", toggleSettingsWatermarkMode);
+  }
+  if ($("setWatermarkOpacity")) {
+    $("setWatermarkOpacity").addEventListener("input", function () {
+      if ($("setWatermarkOpacityVal")) $("setWatermarkOpacityVal").textContent = this.value + "%";
+    });
+  }
+  if ($("setCompName")) {
+    $("setCompName").addEventListener("keydown", e => {
+      if (e.key === "Enter" && e.ctrlKey && e.shiftKey) {
+        e.preventDefault();
+        const el = e.target;
+        const start = el.selectionStart ?? el.value.length;
+        const end = el.selectionEnd ?? el.value.length;
+        el.value = el.value.slice(0, start) + "\n" + el.value.slice(end);
+        el.selectionStart = el.selectionEnd = start + 1;
+      }
     });
   }
   if (typeof updateSidebarBackupMeta === "function") updateSidebarBackupMeta();
@@ -6619,9 +7082,16 @@ function openPrintPreviewModal() {
   clone.removeAttribute("id");
   clone.style.transform = "none";
   clone.style.marginBottom = "0px";
-  clone.querySelectorAll(".no-print, .no-print-mgmt, button, .preview-tools, #erpDupDocWarn").forEach(el => {
+  clone.querySelectorAll(".no-print, .no-print-mgmt, .mgmt-form-panel, .mgmt-toolbar, button, .preview-tools, #erpDupDocWarn").forEach(el => {
     if (el.closest(".paper") && el.tagName === "BUTTON") el.remove();
-    else if (el.classList.contains("no-print") || el.classList.contains("no-print-mgmt") || el.classList.contains("preview-tools") || el.id === "erpDupDocWarn") el.remove();
+    else if (
+      el.classList.contains("no-print") ||
+      el.classList.contains("no-print-mgmt") ||
+      el.classList.contains("mgmt-form-panel") ||
+      el.classList.contains("mgmt-toolbar") ||
+      el.classList.contains("preview-tools") ||
+      el.id === "erpDupDocWarn"
+    ) el.remove();
   });
 
   // Quotation annexure pages live outside #paper (sibling in #paperViewport).
@@ -7473,7 +7943,254 @@ function initHrPage() {
   renderHr();
 }
 
+// =====================================
+// OPTIONAL BARCODE SYSTEM (Code 39 SVG, Label Print, Invoice Scanner)
+// =====================================
+const ERP_CODE39_MAP = {
+  "0": "nnnwwnwnn", "1": "wnnwnnnnw", "2": "nnwwnnnnw", "3": "wnwwnnnnn",
+  "4": "nnnwwnnnw", "5": "wnnwwnnnn", "6": "nnwwwnnnn", "7": "nnnwnnwnw",
+  "8": "wnnwnnwnn", "9": "nnwwnnwnn", "A": "wnnnnwnnw", "B": "nnwnnwnnw",
+  "C": "wnwnnwnnn", "D": "nnnnwwnnw", "E": "wnnnwwnnn", "F": "nnwnwwnnn",
+  "G": "nnnnnwwnw", "H": "wnnnnwwnn", "I": "nnwnnwwnn", "J": "nnnnwwwnn",
+  "K": "wnnnnnnww", "L": "nnwnnnnww", "M": "wnwnnnnwn", "N": "nnnnwnnww",
+  "O": "wnnnwnnwn", "P": "nnwnwnnwn", "Q": "nnnnnnwww", "R": "wnnnnnwwn",
+  "S": "nnwnnnwwn", "T": "nnnnwnwwn", "U": "wwnnnnnnw", "V": "nwwnnnnnw",
+  "W": "wwwnnnnnn", "X": "nwnnwnnnw", "Y": "wwnnwnnnn", "Z": "nwwnwnnnn",
+  "-": "nwnnnnwnw", ".": "wwnnnnwnn", " ": "nwwnnnwnn", "$": "nwnwnwnnn",
+  "/": "nwnwnnnwn", "+": "nwnnnwnwn", "%": "nnnwnwnwn", "*": "nwnnwnwnn"
+};
+
+function generateErpBarcode(sku) {
+  const clean = String(sku || "").toUpperCase().replace(/[^A-Z0-9\-.$/+% ]/g, "");
+  if (clean && clean.length >= 3) return clean;
+  return "MR" + String(Date.now()).slice(-8);
+}
+
+function renderCode39Svg(text, height = 42) {
+  const raw = "*" + String(text || "000").toUpperCase().replace(/[^A-Z0-9\-.$/+% ]/g, "") + "*";
+  let x = 4;
+  const narrow = 1.6;
+  const wide = 4;
+  const bars = [];
+  for (let c = 0; c < raw.length; c++) {
+    const pattern = ERP_CODE39_MAP[raw[c]] || ERP_CODE39_MAP["-"];
+    for (let i = 0; i < pattern.length; i++) {
+      const w = pattern[i] === "w" ? wide : narrow;
+      if (i % 2 === 0) {
+        bars.push(`<rect x="${x.toFixed(1)}" y="2" width="${w.toFixed(1)}" height="${height}" fill="#0f172a"/>`);
+      }
+      x += w;
+    }
+    x += narrow;
+  }
+  const totalW = Math.ceil(x + 4);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${height + 6}" style="width:100%;max-width:220px;height:auto;display:block;margin:0 auto;">${bars.join("")}</svg>`;
+}
+
+function printBarcodeLabels(itemsList) {
+  const list = (itemsList || []).filter(Boolean);
+  if (!list.length) { showErpToast("No products to print labels for.", "warn"); return; }
+  const cardsHtml = list.map(it => {
+    const code = it.barcode || generateErpBarcode(it.sku);
+    return `
+      <div style="border:1px dashed #94a3b8;border-radius:6px;padding:10px 12px;text-align:center;background:#fff;page-break-inside:avoid;">
+        <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeText(it.name)}</div>
+        ${renderCode39Svg(code, 40)}
+        <div style="font-family:monospace;font-size:11px;font-weight:700;color:#334155;margin-top:2px;">${safeText(code)}</div>
+        <div style="font-size:11px;color:#475569;margin-top:2px;">SKU: ${safeText(it.sku || "-")} · <strong>Rs. ${money(it.sellPrice || it.costPrice || 0)}</strong></div>
+      </div>`;
+  }).join("");
+  const win = window.open("", "_blank", "width=820,height=640");
+  if (!win) { showErpToast("Popup blocked — allow popups to print labels.", "warn"); return; }
+  win.document.write(`<!DOCTYPE html><html><head><title>Barcode Labels</title>
+    <style>body{font-family:Arial,sans-serif;margin:16px;background:#f8fafc;} .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;} @media print{body{background:#fff;margin:8px;} .no-p{display:none;}}</style>
+    </head><body>
+    <div class="no-p" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <strong>Barcode Labels (${list.length})</strong>
+      <button onclick="window.print()" style="padding:8px 16px;background:#174a83;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:700;">🖨️ Print Labels</button>
+    </div>
+    <div class="grid">${cardsHtml}</div>
+    </body></html>`);
+  win.document.close();
+}
+
+function initOptionalBarcodeSystem() {
+  const enabled = Boolean(companyState && companyState.barcodeEnabled);
+
+  // 1. Inventory page enhancements
+  if (currentModule === "inventory" && $("invSku")) {
+    let bcBox = $("invBarcodeWrap");
+    if (enabled && !bcBox) {
+      bcBox = document.createElement("div");
+      bcBox.id = "invBarcodeWrap";
+      bcBox.innerHTML = `
+        <label>Barcode (Auto or Link Existing SKU)</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="invBarcode" placeholder="Scan or auto-generate" style="flex:1;margin-bottom:0;">
+          <button type="button" id="invBarcodeAutoBtn" class="btn-secondary" style="width:auto;margin:0;padding:7px 10px;font-size:11px;">Auto</button>
+          <button type="button" id="invBarcodeLinkBtn" class="btn-secondary" style="width:auto;margin:0;padding:7px 10px;font-size:11px;">Link SKU</button>
+        </div>`;
+      $("invSku").insertAdjacentElement("afterend", bcBox);
+      $("invBarcodeAutoBtn").onclick = () => {
+        $("invBarcode").value = generateErpBarcode("");
+      };
+      $("invBarcodeLinkBtn").onclick = () => {
+        const sku = ($("invSku").value || "").trim();
+        if (!sku) { showErpToast("Enter SKU first to link.", "warn"); return; }
+        $("invBarcode").value = generateErpBarcode(sku);
+      };
+    } else if (bcBox) {
+      bcBox.style.display = enabled ? "block" : "none";
+    }
+
+    const headerBtns = document.querySelector(".mgmt-header-bar .no-print-mgmt");
+    let printAllBtn = $("invPrintAllLabelsBtn");
+    if (enabled && headerBtns && !printAllBtn) {
+      printAllBtn = document.createElement("button");
+      printAllBtn.type = "button";
+      printAllBtn.id = "invPrintAllLabelsBtn";
+      printAllBtn.className = "btn-secondary";
+      printAllBtn.textContent = "🏷️ Print All Barcode Labels";
+      printAllBtn.onclick = () => printBarcodeLabels(managementData.inventory || []);
+      headerBtns.appendChild(printAllBtn);
+    } else if (printAllBtn) {
+      printAllBtn.style.display = enabled ? "inline-flex" : "none";
+    }
+    if (typeof window.renderInventory === "function") window.renderInventory();
+  }
+
+  // 2. Sales Invoice direct barcode scanner
+  if (currentModule === "invoice" && $("itemEditors")) {
+    let scanBox = $("invBarcodeScannerWrap");
+    if (enabled && !scanBox) {
+      scanBox = document.createElement("div");
+      scanBox.id = "invBarcodeScannerWrap";
+      scanBox.style.cssText = "margin-bottom:10px;padding:8px 10px;border:1px dashed var(--primary);border-radius:8px;background:var(--primary-light);";
+      scanBox.innerHTML = `
+        <label style="margin:0 0 4px;font-weight:700;color:var(--primary);">📷 Barcode Scanner (Scan or Type SKU/Barcode + Enter)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="invBarcodeScanInput" placeholder="Scan barcode here..." style="flex:1;margin:0;">
+          <button type="button" id="invBarcodeScanAddBtn" style="width:auto;margin:0;padding:7px 12px;">Add</button>
+        </div>`;
+      $("itemEditors").insertAdjacentElement("beforebegin", scanBox);
+
+      const handleScan = () => {
+        const code = ($("invBarcodeScanInput").value || "").trim();
+        if (!code) return;
+        const invList = managementData.inventory || [];
+        const prod = invList.find(p =>
+          (p.barcode && p.barcode.toLowerCase() === code.toLowerCase()) ||
+          (p.sku && p.sku.toLowerCase() === code.toLowerCase())
+        );
+        if (!prod) {
+          showErpToast(`No product found for barcode/SKU: ${code}`, "warn");
+          $("invBarcodeScanInput").select();
+          return;
+        }
+        const m = moduleData.invoice;
+        if (!m || !Array.isArray(m.items)) return;
+        const existing = m.items.find(it =>
+          (it.barcode && prod.barcode && it.barcode.toLowerCase() === prod.barcode.toLowerCase()) ||
+          (it.sku && prod.sku && it.sku.toLowerCase() === prod.sku.toLowerCase()) ||
+          (it.description && prod.name && it.description.toLowerCase() === prod.name.toLowerCase())
+        );
+        if (existing) {
+          existing.qty = (Number(existing.qty) || 0) + 1;
+        } else {
+          // Replace single empty placeholder row if present
+          if (m.items.length === 1 && !String(m.items[0].description || "").trim() && !(Number(m.items[0].rate) > 0)) {
+            m.items.pop();
+          }
+          m.items.push({
+            description: prod.name,
+            unit: prod.unit || "Pcs",
+            qty: 1,
+            rate: Number(prod.sellPrice) || Number(prod.costPrice) || 0,
+            sku: prod.sku || "",
+            barcode: prod.barcode || "",
+            calcMode: "std",
+            width: "",
+            height: "",
+            areaUnit: "ft"
+          });
+        }
+        renderItems();
+        updatePreview();
+        saveData();
+        $("invBarcodeScanInput").value = "";
+        $("invBarcodeScanInput").focus();
+        showErpToast(`Scanned: ${prod.name}`, "success");
+      };
+
+      $("invBarcodeScanAddBtn").onclick = handleScan;
+      $("invBarcodeScanInput").addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleScan();
+        }
+      });
+    } else if (scanBox) {
+      scanBox.style.display = enabled ? "block" : "none";
+    }
+  }
+}
+
+function enhanceCompanyBrandingControls() {
+  const compInput = $("companyName");
+  if (compInput && compInput.tagName !== "TEXTAREA") {
+    const ta = document.createElement("textarea");
+    ta.id = compInput.id;
+    ta.className = compInput.className;
+    ta.placeholder = compInput.placeholder || "Your Business / Company Name";
+    ta.rows = 2;
+    ta.value = compInput.value || "";
+    ta.style.resize = "vertical";
+    compInput.replaceWith(ta);
+
+    const hint = document.createElement("div");
+    hint.style.cssText = "font-size:10px;color:#64748b;margin:-4px 0 8px;";
+    hint.textContent = "Tip: Enter ya Ctrl+Shift+Enter se nayi line, Space se fasla adjust karein.";
+    ta.insertAdjacentElement("afterend", hint);
+
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Enter" && e.ctrlKey && e.shiftKey) {
+        e.preventDefault();
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        ta.value = ta.value.slice(0, start) + "\n" + ta.value.slice(end);
+        ta.selectionStart = ta.selectionEnd = start + 1;
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+  }
+
+  const logoFile = $("logoFile");
+  if (logoFile && !$("logoSizeRange")) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "margin:6px 0 8px;";
+    const currentH = Math.max(30, Math.min(160, Number(companyState.logoSize) || 70));
+    wrap.innerHTML = `
+      <label style="display:flex;justify-content:space-between;align-items:center;">
+        <span>Logo Size (Header)</span>
+        <strong id="logoSizeVal" style="font-size:11px;color:var(--primary);">${currentH}px</strong>
+      </label>
+      <input type="range" id="logoSizeRange" min="30" max="150" value="${currentH}">
+    `;
+    logoFile.insertAdjacentElement("afterend", wrap);
+    $("logoSizeRange").addEventListener("input", function () {
+      const val = Math.max(30, Math.min(150, Number(this.value) || 70));
+      if ($("logoSizeVal")) $("logoSizeVal").textContent = val + "px";
+      companyState.logoSize = val;
+      document.documentElement.style.setProperty("--erp-logo-height", val + "px");
+      syncCompanyStateFromDom();
+      writeStorageState();
+      updatePreview();
+    });
+  }
+}
+
 function initPage() {
+  enhanceCompanyBrandingControls();
   bindResetControls();
   loadData();
   if (companyState && companyState.brandColor) {
@@ -7504,6 +8221,8 @@ function initPage() {
   }
   window.addEventListener("beforeprint", () => { if ($("companyName")) recordDocumentHistory(); });
   injectEnterpriseShell();
+  initOptionalBarcodeSystem();
+  applyErpLanguage(getErpLang());
   installPrintPreviewTool();
   installSaveToArchiveButton();
   installPdfCorrectionTool();

@@ -421,8 +421,10 @@ textarea { min-height: 55px; resize: vertical; }
 }
 .brand-group > div { min-width: 0; }
 #previewLogo {
-  max-width: 120px;
-  max-height: 70px;
+  height: var(--erp-logo-height, 70px);
+  max-height: var(--erp-logo-height, 70px);
+  max-width: calc(var(--erp-logo-height, 70px) * 2.6);
+  width: auto;
   object-fit: contain;
   display: none;
 }
@@ -433,6 +435,7 @@ textarea { min-height: 55px; resize: vertical; }
   margin: 0;
   letter-spacing: 0.3px;
   line-height: 1.2;
+  white-space: pre-wrap;
 }
 .quote-badge-box { text-align: right; flex-shrink: 0; }
 .quote-title-tag {
@@ -1653,7 +1656,10 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
   background: #ffffff;
   color: #0f172a;
   width: 100%;
-  max-width: 620px;
+  max-width: 660px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
   border-radius: 12px;
   box-shadow: 0 20px 50px rgba(0,0,0,0.35);
   overflow: hidden;
@@ -2086,8 +2092,10 @@ tbody tr:nth-child(even) { background-color: transparent !important; }
   justify-content: flex-start !important;
 }
 .erp-pdf-export-root .brand-group img {
-  max-width: 120px !important;
-  max-height: 70px !important;
+  height: var(--erp-logo-height, 70px) !important;
+  max-height: var(--erp-logo-height, 70px) !important;
+  max-width: calc(var(--erp-logo-height, 70px) * 2.6) !important;
+  width: auto !important;
   object-fit: contain !important;
 }
 .erp-pdf-export-root .watermark > div {
@@ -2707,4 +2715,327 @@ body.erp-persistent-sidebar .erp-demo-banner {
   color: #1e3a8a;
   line-height: 1.5;
   margin-bottom: 12px;
+}
+
+/* ============================================================
+   DARK MODE (App UI only — A4 Print & PDF Paper stays white)
+   ============================================================ */
+html[data-erp-theme="dark"] {
+  --background: #0b1120;
+  --border: #263244;
+  --text-dark: #e2e8f0;
+  --text-muted: #94a3b8;
+  --primary-light: #17253b;
+  color-scheme: dark;
+}
+html[data-erp-theme="dark"] body {
+  background: #0b1120;
+  color: #e2e8f0;
+}
+html[data-erp-theme="dark"] header.app-header {
+  background: #060b16;
+  border-bottom: 1px solid #1e293b;
+}
+html[data-erp-theme="dark"] nav.suite-navbar,
+html[data-erp-theme="dark"] .dashboard-hero,
+html[data-erp-theme="dark"] .module-card,
+html[data-erp-theme="dark"] .placeholder-box,
+html[data-erp-theme="dark"] .panel,
+html[data-erp-theme="dark"] .kpi-card,
+html[data-erp-theme="dark"] .dash-kpi-card,
+html[data-erp-theme="dark"] .dash-card,
+html[data-erp-theme="dark"] .table-card,
+html[data-erp-theme="dark"] .mgmt-card,
+html[data-erp-theme="dark"] .erp-modal-box,
+html[data-erp-theme="dark"] .erp-modal-body {
+  background: #111827;
+  color: #e2e8f0;
+  border-color: #263244;
+}
+html[data-erp-theme="dark"] .controls,
+html[data-erp-theme="dark"] .sidebar {
+  background: #0f172a;
+  border-color: #263244;
+}
+html[data-erp-theme="dark"] .preview-pane,
+html[data-erp-theme="dark"] .preview-area {
+  background: #090e1a;
+}
+html[data-erp-theme="dark"] .panel h3,
+html[data-erp-theme="dark"] .dash-section-head h2,
+html[data-erp-theme="dark"] .section-label,
+html[data-erp-theme="dark"] .dash-kpi-value,
+html[data-erp-theme="dark"] .kpi-value {
+  color: #f1f5f9;
+  border-color: #263244;
+}
+html[data-erp-theme="dark"] .module-card h3,
+html[data-erp-theme="dark"] .dashboard-hero h1 {
+  color: #60a5fa;
+}
+html[data-erp-theme="dark"] .module-card .card-footer {
+  border-top-color: #1f2937;
+  color: #60a5fa;
+}
+html[data-erp-theme="dark"] .nav-tab-btn {
+  color: #cbd5e1;
+  border-color: #263244;
+}
+html[data-erp-theme="dark"] .nav-tab-btn:hover {
+  background: #1e293b;
+  color: #ffffff;
+}
+html[data-erp-theme="dark"] label,
+html[data-erp-theme="dark"] .dash-sub,
+html[data-erp-theme="dark"] .dash-kpi-label,
+html[data-erp-theme="dark"] .kpi-label {
+  color: #94a3b8;
+}
+html[data-erp-theme="dark"] .panel input,
+html[data-erp-theme="dark"] .panel select,
+html[data-erp-theme="dark"] .panel textarea,
+html[data-erp-theme="dark"] .erp-modal-body input:not([type="color"]):not([type="range"]):not([type="checkbox"]),
+html[data-erp-theme="dark"] .erp-modal-body select,
+html[data-erp-theme="dark"] .erp-modal-body textarea,
+html[data-erp-theme="dark"] .mgmt-card input,
+html[data-erp-theme="dark"] .mgmt-card select,
+html[data-erp-theme="dark"] .mgmt-card textarea,
+html[data-erp-theme="dark"] .table-card input,
+html[data-erp-theme="dark"] .table-card select {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+}
+html[data-erp-theme="dark"] .item-box,
+html[data-erp-theme="dark"] .item-card {
+  background: #182235;
+  border-color: #2b394f;
+}
+html[data-erp-theme="dark"] table.mgmt-table th,
+html[data-erp-theme="dark"] .data-table th {
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+html[data-erp-theme="dark"] table.mgmt-table td,
+html[data-erp-theme="dark"] .data-table td {
+  border-color: #1f2937;
+  color: #e2e8f0;
+}
+html[data-erp-theme="dark"] .btn-secondary {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+html[data-erp-theme="dark"] .erp-drive-help {
+  background: #172554;
+  border-color: #1e40af;
+  color: #dbeafe;
+}
+html[data-erp-theme="dark"] .erp-settings-subbox {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+html[data-erp-theme="dark"] .dash-storage-pill {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+/* Keep A4 Printable Document & PDF Export strictly white paper */
+html[data-erp-theme="dark"] .paper,
+html[data-erp-theme="dark"] #paper,
+html[data-erp-theme="dark"] .attachment-annexure-page,
+html[data-erp-theme="dark"] .erp-pdf-export-root {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  color-scheme: light;
+}
+html[data-erp-theme="dark"] .paper td,
+html[data-erp-theme="dark"] .paper th,
+html[data-erp-theme="dark"] .paper p,
+html[data-erp-theme="dark"] .paper span,
+html[data-erp-theme="dark"] .paper div {
+  color: inherit;
+}
+@media print {
+  html[data-erp-theme="dark"],
+  html[data-erp-theme="dark"] body,
+  html[data-erp-theme="dark"] .mgmt-header-bar,
+  html[data-erp-theme="dark"] .mgmt-card,
+  html[data-erp-theme="dark"] .kpi-card,
+  html[data-erp-theme="dark"] .table-card {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+  html[data-erp-theme="dark"] .kpi-value,
+  html[data-erp-theme="dark"] .kpi-label,
+  html[data-erp-theme="dark"] .mgmt-card h3,
+  html[data-erp-theme="dark"] table.mgmt-table td,
+  html[data-erp-theme="dark"] table.mgmt-table td div,
+  html[data-erp-theme="dark"] table.mgmt-table th {
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+  html[data-erp-theme="dark"] table.mgmt-table th {
+    background: #f1f5f9 !important;
+  }
+  .mgmt-table-wrap {
+    overflow: visible !important;
+    width: 100% !important;
+  }
+  .mgmt-split {
+    display: block !important;
+    grid-template-columns: 1fr !important;
+    width: 100% !important;
+  }
+  .mgmt-form-panel,
+  .mgmt-toolbar,
+  .no-print-mgmt {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  .kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-bottom: 12px !important;
+  }
+  .kpi-card {
+    padding: 10px 12px !important;
+  }
+  .mgmt-card {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 12px !important;
+  }
+  table.mgmt-table {
+    width: 100% !important;
+    font-size: 10.5px !important;
+  }
+  table.mgmt-table th,
+  table.mgmt-table td {
+    padding: 5px 6px !important;
+    word-break: break-word;
+  }
+}
+
+/* In-app Print Preview Modal (.erp-pp-sheet) — clean A4 layout & white paper */
+.erp-pp-sheet {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  color-scheme: light;
+}
+.erp-pp-sheet .mgmt-form-panel,
+.erp-pp-sheet .mgmt-toolbar,
+.erp-pp-sheet .no-print-mgmt {
+  display: none !important;
+}
+.erp-pp-sheet .mgmt-container {
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 16px !important;
+}
+.erp-pp-sheet .mgmt-split {
+  display: block !important;
+  grid-template-columns: 1fr !important;
+  width: 100% !important;
+}
+.erp-pp-sheet .kpi-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+}
+.erp-pp-sheet .kpi-card,
+.erp-pp-sheet .mgmt-header-bar,
+.erp-pp-sheet .mgmt-card,
+.erp-pp-sheet .table-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: none !important;
+}
+.erp-pp-sheet .kpi-value,
+.erp-pp-sheet .kpi-label,
+.erp-pp-sheet .mgmt-card h3,
+.erp-pp-sheet table.mgmt-table td,
+.erp-pp-sheet table.mgmt-table th {
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+.erp-pp-sheet table.mgmt-table th {
+  background: #f1f5f9 !important;
+}
+.erp-pp-sheet .mgmt-table-wrap {
+  overflow: visible !important;
+  width: 100% !important;
+}
+.erp-pp-sheet table.mgmt-table {
+  width: 100% !important;
+  font-size: 11px !important;
+}
+.erp-pp-sheet table.mgmt-table th,
+.erp-pp-sheet table.mgmt-table td {
+  padding: 6px 7px !important;
+  word-break: break-word;
+}
+
+/* ============================================================
+   URDU + RTL LAYOUT SUPPORT
+   ============================================================ */
+html[dir="rtl"] body {
+  font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, Arial, sans-serif;
+  line-height: 1.65;
+}
+html[dir="rtl"] .erp-sidebar {
+  left: auto;
+  right: -285px;
+  transition: right 0.22s ease;
+  border-right: none;
+  border-left: 1px solid rgba(148,163,184,0.14);
+  box-shadow: -4px 0 24px rgba(0,0,0,0.35);
+}
+html[dir="rtl"] .erp-sidebar.open {
+  left: auto;
+  right: 0;
+}
+html[dir="rtl"] .erp-sidebar a,
+html[dir="rtl"] .erp-sb-action {
+  text-align: right;
+}
+@media (min-width: 1024px) {
+  html[dir="rtl"] body.erp-persistent-sidebar {
+    padding-left: 0;
+    padding-right: 260px;
+  }
+  html[dir="rtl"] body.erp-persistent-sidebar .erp-sidebar.persistent {
+    left: auto;
+    right: 0;
+  }
+}
+html[dir="rtl"] .section-label {
+  padding-left: 0;
+  padding-right: 12px;
+  border-left: none;
+  border-right: 4px solid var(--primary);
+}
+html[dir="rtl"] .section-label.mgmt {
+  border-right-color: #0d9488;
+}
+html[dir="rtl"] .quote-badge-box {
+  text-align: left;
+}
+html[dir="rtl"] .paper th,
+html[dir="rtl"] .paper td,
+html[dir="rtl"] table.mgmt-table th,
+html[dir="rtl"] table.mgmt-table td {
+  text-align: right;
+}
+html[dir="rtl"] .paper .text-right,
+html[dir="rtl"] .paper td.num,
+html[dir="rtl"] .paper th.num {
+  text-align: left;
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "erp-suite-v3.3";
+const CACHE_NAME = "erp-suite-v3.4";
 const NAVIGATION_TIMEOUT_MS = 3500;
 
 const CORE_ASSETS = [
