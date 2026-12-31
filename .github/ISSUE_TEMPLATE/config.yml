@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Demo (ERP Suite)
+    url: https://feelsoof123.github.io/Erp-Suite-/
+    about: Open the live offline-first ERP Suite web app.
+  - name: Security Policy
+    url: https://github.com/feelsoof123/Erp-Suite-/blob/main/SECURITY.md
+    about: Please report security or privacy issues privately.

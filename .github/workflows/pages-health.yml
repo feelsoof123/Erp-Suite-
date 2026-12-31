@@ -1,0 +1,71 @@
+name: Site Health Check
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate manifest, sitemap, links and HTML integrity
+        shell: bash
+        run: |
+          python3 - << 'EOF'
+          import json, os, re, sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          root = Path(".")
+          errors = []
+
+          # 1. Validate manifest.json & icon/screenshot paths
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          for group in ("icons", "screenshots"):
+              for item in manifest.get(group, []):
+                  src = item["src"].lstrip("./")
+                  if not (root / src).exists():
+                      errors.append(f"manifest.json missing {group} asset: {src}")
+
+          # 2. Validate sitemap.xml
+          ET.parse(root / "sitemap.xml")
+
+          # 3. Validate sw.js CORE_ASSETS exist
+          sw_text = (root / "sw.js").read_text(encoding="utf-8")
+          for m in re.findall(r'"\.\/([^"]*)"', sw_text):
+              if m and not (root / m).exists():
+                  errors.append(f"sw.js missing precache asset: {m}")
+
+          # 4. Validate HTML files (script balance, duplicate script tags, local links)
+          html_files = list(root.glob("*.html")) + list((root / "pages").glob("*.html"))
+          for hf in html_files:
+              text = hf.read_text(encoding="utf-8")
+              if re.search(r"<script[^>]*>\s*<script", text, re.I):
+                  errors.append(f"{hf}: duplicate opening <script> tag")
+              opens = len(re.findall(r"<script\b[^>]*>", text, re.I))
+              closes = len(re.findall(r"</script>", text, re.I))
+              if opens != closes:
+                  errors.append(f"{hf}: unbalanced <script> tags ({opens}/{closes})")
+              for ref in re.findall(r'(?:href|src)="([^"]+)"', text):
+                  if re.match(r"^(https?:|data:|mailto:|tel:|#|javascript:)", ref):
+                      continue
+                  clean = ref.split("?")[0].split("#")[0]
+                  if not clean:
+                      continue
+                  target = (hf.parent / clean).resolve()
+                  if not target.exists():
+                      errors.append(f"{hf}: broken local reference -> {ref}")
+
+          if errors:
+              print("HEALTH CHECK FAILED:")
+              for e in errors:
+                  print("  -", e)
+              sys.exit(1)
+
+          print(f"All checks passed across {len(html_files)} HTML pages!")
+          EOF
