@@ -2,10 +2,14 @@
   "name": "Enterprise Business Document ERP Suite",
   "short_name": "ERP Suite",
   "id": "./index.html",
-  "description": "15-Module Offline-First Commercial Document, Inventory, Accounts, HR & Production ERP Suite.",
+  "description": "Offline-First Commercial Document, Inventory, Accounts, HR, CRM & Production ERP Suite.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["business", "finance", "productivity"],
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#174a83",
   "icons": [
@@ -20,6 +24,52 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./assets/screenshots/01-dashboard.png",
+      "sizes": "1903x945",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Executive Dashboard & Live Financial Analytics"
+    },
+    {
+      "src": "./assets/screenshots/02-quotation-preview.png",
+      "sizes": "1298x942",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "A4 Print-Perfect Quotation Preview"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New Invoice",
+      "short_name": "Invoice",
+      "description": "Create a Tax / Sales Invoice",
+      "url": "./pages/invoice.html",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "New Quotation",
+      "short_name": "Quotation",
+      "description": "Create a Commercial Quotation",
+      "url": "./pages/quotation.html",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Inventory",
+      "short_name": "Stock",
+      "description": "Manage products and stock levels",
+      "url": "./pages/inventory.html",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Reports",
+      "short_name": "Reports",
+      "description": "View business analytics and reports",
+      "url": "./pages/reports.html",
+      "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

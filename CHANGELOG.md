@@ -2,6 +2,19 @@
 
 All notable changes to **Enterprise Business Document ERP Suite** are documented in this file.
 
+## [3.5.0] - 2026-12-31
+
+### Added
+- **Redesigned Interactive `404.html`:** Replaced the basic error page with an ERP-themed glassmorphic 404 experience featuring an animated searching document mascot, click-to-roast Roman Urdu/English quips, fuzzy "Did you mean?" module suggestions, live search across all 18 modules, a pause/resume redirect progress bar, and a built-in *Catch Invoices* mini-game.
+- **PWA Manifest Upgrade:** Enhanced `manifest.json` with app categories, verified screenshots, and quick-launch shortcuts (*Invoice*, *Quotation*, *Inventory*, *Reports*).
+- **SEO & Structured Data:** Added `robots.txt`, `sitemap.xml`, canonical URL, keywords, `noindex` on `404.html`, and `schema.org/SoftwareApplication` JSON-LD on `index.html`.
+- **Repository Standards:** Added `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `.editorconfig`, `.github/` issue & PR templates, and a GitHub Actions health-check workflow (`.github/workflows/pages-health.yml`).
+
+### Fixed
+- Fixed a duplicate `<script><script>` tag bug in `404.html` that broke both the legacy `/pages/` redirector and the countdown timer.
+- Fixed `404.html` favicon resolution on deeply nested GitHub Pages URLs and arrow-key page scrolling during the mini-game.
+- Updated `sw.js` cache key to `erp-suite-v3.5` and synchronized version/path references in `README.md`.
+
 ## [3.2.0] - 2026-12-23
 
 ### Added

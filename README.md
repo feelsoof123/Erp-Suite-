@@ -7,9 +7,10 @@
 
 [![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-Open_Website-174a83?style=for-the-badge)](https://feelsoof123.github.io/Erp-Suite-/)
 
-[![Version](https://img.shields.io/badge/Version-3.2.0--pwa-059669?style=for-the-badge)](CHANGELOG.md)
-[![License](https://img.shields.io/badge/License-All_Rights_Reserved-dc2626?style=for-the-badge)](#)
+[![Version](https://img.shields.io/badge/Version-3.5.0--pwa-059669?style=for-the-badge)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/License-All_Rights_Reserved-dc2626?style=for-the-badge)](LICENSE)
 [![No Dependencies](https://img.shields.io/badge/Dependencies-Zero_(Vanilla_JS)-f59e0b?style=for-the-badge)](#)
+[![PWA Ready](https://img.shields.io/badge/PWA-Offline_Ready-0284c7?style=for-the-badge)](manifest.json)
 
 > **Created & Maintained by:** [Shaiekh Fielsouf Ansari](https://github.com/feelsoof123) · `feelsoof123`
 
@@ -47,16 +48,16 @@ A complete, responsive, enterprise-grade **15-in-1 Commercial Business Document,
 
 ```mermaid
 flowchart LR
-    UI["Browser UI (15+ ERP Modules)"] <--> Core["erp-core.js (State & Calculations)"]
+    UI["Browser UI (18 Module Pages)"] <--> Core["erp-core.js (State & Calculations)"]
     Core <--> LS["localStorage + IndexedDB (ErpSuiteDB)"]
     Core <--> BC["BroadcastChannel (Multi-Tab Sync)"]
-    UI <--> SW["Service Worker (sw.js · erp-suite-v3.2)"]
+    UI <--> SW["Service Worker (sw.js · erp-suite-v3.5)"]
     SW <--> Cache["Offline App Shell Cache"]
     Core <-->|"Optional OAuth2 (drive.appdata)"| Drive["Google Drive appDataFolder"]
 ```
 
 - **Local-First Persistence:** All business state (`business_document_suite_v2`, counters, `ErpSuiteDB` IndexedDB store, and `erp_recycle_bin_v1`) lives in the user's browser.
-- **PWA Offline Shell:** `sw.js` (`erp-suite-v3.2`) caches core HTML/CSS/JS assets for offline operation and prompts users with an **Update & Reload** banner whenever a new version is deployed.
+- **PWA Offline Shell:** `sw.js` (`erp-suite-v3.5`) caches core HTML/CSS/JS assets for offline operation and prompts users with an **Update & Reload** banner whenever a new version is deployed.
 - **Zero-Backend Cloud Sync (Optional):** Users can connect their own Google OAuth Web Client ID to store and restore `erp-suite-cloud-backup.json` inside their private Google Drive `appDataFolder`, with real-time sync status and token-expiry detection.
 
 ---
@@ -86,15 +87,30 @@ flowchart LR
 Erp-Suite-/
 │
 ├── 📄 index.html                  ← Dashboard / Main Hub (root)
-├── 📄 404.html                    ← GitHub Pages 404 Page (redirects legacy links)
-├── 📄 manifest.json               ← PWA Web App Manifest
-├── ⚙️  sw.js                       ← Service Worker (Offline Cache v3.3)
+├── 📄 404.html                    ← Interactive 404 Page (redirects legacy links + mini-game)
+├── 📄 manifest.json               ← PWA Web App Manifest (with shortcuts & screenshots)
+├── ⚙️  sw.js                       ← Service Worker (Offline Cache v3.5)
 ├── 🖼️  favicon.ico                 ← Root Browser Tab Icon
 ├── 🖼️  og-image.png                ← Social Share Preview Image (root)
+├── 📄 robots.txt                  ← Search Engine Crawl Rules
+├── 📄 sitemap.xml                 ← XML Sitemap (all 19 routes)
 ├── 📄 .nojekyll                   ← Disables Jekyll on GitHub Pages
 ├── 📄 .gitignore                  ← Git Ignore Rules
+├── 📄 .editorconfig               ← Editor Formatting Standards
+├── 📄 LICENSE                     ← Copyright & License Terms
+├── 📄 SECURITY.md                 ← Security Policy & Disclosure Guide
+├── 📄 CONTRIBUTING.md             ← Contribution & Issue Guide
 ├── 📄 CHANGELOG.md                ← Release History
 ├── 📄 README.md                   ← Documentation
+│
+├── 📁 .github/                    ← GitHub Templates & CI Checks
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug_report.md
+│   │   ├── feature_request.md
+│   │   └── config.yml
+│   └── workflows/
+│       └── pages-health.yml       ← Automated link, JSON & HTML health check
 │
 ├── 📁 pages/                      ← 18 ERP Module Pages
 │   ├── quotation.html             ← Quotation / Price Estimate Maker
@@ -235,14 +251,15 @@ Upload every file from this folder. **Critical files that must be present:**
 
 | File | Why It's Required |
 |---|---|
-| `.nojekyll` | Without this, GitHub Pages ignores files starting with `_` |
+| `.nojekyll` | Without this, GitHub Pages ignores files/folders starting with `_` |
 | `favicon.ico` | Browser tab icon — must be in root |
-| `favicon.png` | High-res PNG fallback favicon |
-| `apple-touch-icon.png` | iPhone/iPad home screen icon |
+| `assets/icons/favicon.png` | High-res PNG fallback favicon |
+| `assets/icons/apple-touch-icon.png` | iPhone/iPad home screen icon |
 | `og-image.png` | WhatsApp / social media share preview image |
-| `404.html` | Custom error page for broken links |
-| `erp-core.js` | The entire application logic lives here |
-| `erp-style.css` | All styling — missing this = broken layout |
+| `404.html` | Interactive custom error page for broken/legacy links |
+| `robots.txt` & `sitemap.xml` | Search engine indexing and discovery |
+| `assets/js/erp-core.js` | The entire application logic lives here |
+| `assets/css/erp-style.css` | All styling — missing this = broken layout |
 
 ### Step 3 — Enable GitHub Pages
 1. Go to **Settings** → **Pages** (left sidebar under *Code and automation*)
@@ -282,6 +299,17 @@ https://feelsoof123.github.io/Erp-Suite-/
 - Upload and edit the PDF from the same module that created it. The original form fields and repeating line items are restored for editing; unrelated PDFs are rejected.
 - The PDF metadata travels with the file, so it remains verifiable after Factory Reset or when opened in another browser. The PDF processing library is loaded from jsDelivr, so an internet connection is required for the first use.
 
+### ERP-native editable PDF workflow
+
+Use each module's **Print / Save PDF** button to generate an ERP-tagged PDF. The PDF contains a private document marker and the editable module form snapshot in its metadata. The **Edit ERP PDF** tool accepts only PDFs carrying that marker; unrelated PDFs are rejected. Import restores the source module's editable form data (including repeating document line items), so corrections are made in the original ERP fields and a fresh PDF is generated. PDFs made by older releases before this metadata workflow was introduced are not verifiable and must be regenerated using the updated site's Print / Save PDF button.
+
+---
+
+## 🤝 Contributing & Security
+
+- Found a bug or have a feature idea? Check [CONTRIBUTING.md](CONTRIBUTING.md) and open an issue.
+- Security or privacy concern? Please review [SECURITY.md](SECURITY.md) before disclosing publicly.
+
 ---
 
 ## 👤 Developer & Contact
@@ -307,10 +335,6 @@ Creator & Owner
 
 *© 2026 Shaiekh Fielsouf Ansari (feelsoof123). All Rights Reserved.*
 
-**🌐 [Live Demo](https://feelsoof123.github.io/Erp-Suite-/) · 👤 [GitHub Profile](https://github.com/feelsoof123)**
+**🌐 [Live Demo](https://feelsoof123.github.io/Erp-Suite-/) · 👤 [GitHub Profile](https://github.com/feelsoof123) · 📜 [License](LICENSE) · 🔒 [Security](SECURITY.md)**
 
 </div>
-
-## ERP-native editable PDF workflow
-
-Use each module's **Print / Save PDF** button to generate an ERP-tagged PDF. The PDF contains a private document marker and the editable module form snapshot in its metadata. The **Edit ERP PDF** tool accepts only PDFs carrying that marker; unrelated PDFs are rejected. Import restores the source module's editable form data (including repeating document line items), so corrections are made in the original ERP fields and a fresh PDF is generated. PDFs made by older releases before this metadata workflow was introduced are not verifiable and must be regenerated using the updated site's Print / Save PDF button.
